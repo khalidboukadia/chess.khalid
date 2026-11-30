@@ -112,6 +112,10 @@ private val ASSETS = listOf(
         "https://rhosgfx.itch.io/vector-chess-pieces", R.string.licenses_note_pieces
     ),
     LicenseEntry(
+        "cburnett chess pieces", "Colin M.L. Burnett", null, "GPL / CC BY-SA",
+        "https://github.com/lichess-org/lila/tree/master/public/piece/cburnett", R.string.licenses_note_pieces_cburnett
+    ),
+    LicenseEntry(
         "Unbounded", "The Unbounded Project Authors", null, OFL,
         "https://github.com/googlefonts/unbounded", R.string.licenses_note_fonts
     ),

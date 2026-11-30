@@ -123,6 +123,7 @@
     <string name="app_style_device_hint">颜色取自壁纸（Material You），并随壁纸变化。</string>
     <string name="appearance_board_theme">棋盘颜色</string>
     <string name="appearance_pieces">棋子</string>
+    <string name="piece_set_cburnett">MyChess</string>
     <string name="piece_set_classic">经典</string>
     <string name="piece_set_outline">描边</string>
     <string name="piece_set_pastel">粉彩</string>
@@ -188,6 +189,7 @@
     <string name="licenses_group_assets">素材</string>
     <string name="licenses_note_icons">界面图标来自 Material Symbols 图标集，通过 IconBuddy 获取。Apache 2.0 全文见“库”部分。</string>
     <string name="licenses_note_pieces">国际象棋棋子图片。CC0 许可证无需署名，但作者希望附上其主页链接。</string>
+    <string name="licenses_note_pieces_cburnett">来自 cburnett 套装的国际象棋棋子图片。GPL / CC BY-SA 双重许可，此处按 GPL 使用。</string>
     <string name="share_row_title">分享应用</string>
     <string name="share_row_subtitle">把 APK 发给朋友</string>
     <string name="share_wifi_title">通过 Wi-Fi 分享</string>

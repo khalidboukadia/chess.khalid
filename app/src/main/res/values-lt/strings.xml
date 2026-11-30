@@ -123,6 +123,7 @@
     <string name="app_style_device_hint">Spalvos paimamos iš ekrano fono („Material You“) ir keičiasi kartu su juo.</string>
     <string name="appearance_board_theme">Lentos spalvos</string>
     <string name="appearance_pieces">Figūros</string>
+    <string name="piece_set_cburnett">MyChess</string>
     <string name="piece_set_classic">Klasikinės</string>
     <string name="piece_set_outline">Kontūrinės</string>
     <string name="piece_set_pastel">Pastelinės</string>
@@ -188,6 +189,7 @@
     <string name="licenses_group_assets">Medžiaga</string>
     <string name="licenses_note_icons">Sąsajos piktogramos iš rinkinio „Material Symbols“, gautos per „IconBuddy“. Apache 2.0 tekstas — skyriuje „Bibliotekos“.</string>
     <string name="licenses_note_pieces">Šachmatų figūrų paveikslėliai. CC0 licencija nereikalauja nurodyti autorystės, tačiau autorius prašo nuorodos į jo puslapį.</string>
+    <string name="licenses_note_pieces_cburnett">Šachmatų figūrų paveikslėliai iš cburnett rinkinio. Dviguba licencija (GPL / CC BY-SA), čia naudojama pagal GPL.</string>
     <string name="share_row_title">Dalytis programa</string>
     <string name="share_row_subtitle">Nusiųsti APK draugui</string>
     <string name="share_wifi_title">Dalytis per Wi-Fi</string>

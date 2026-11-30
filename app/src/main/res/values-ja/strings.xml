@@ -123,6 +123,7 @@
     <string name="app_style_device_hint">色は壁紙から取得され（Material You）、壁紙に合わせて変わります。</string>
     <string name="appearance_board_theme">盤の色</string>
     <string name="appearance_pieces">駒</string>
+    <string name="piece_set_cburnett">MyChess</string>
     <string name="piece_set_classic">クラシック</string>
     <string name="piece_set_outline">アウトライン</string>
     <string name="piece_set_pastel">パステル</string>
@@ -188,6 +189,7 @@
     <string name="licenses_group_assets">素材</string>
     <string name="licenses_note_icons">インターフェースのアイコンは Material Symbols のもので、IconBuddy から入手しました。Apache 2.0 の全文は「ライブラリ」にあります。</string>
     <string name="licenses_note_pieces">チェスの駒の画像です。CC0 ライセンスでは表示義務はありませんが、作者は自身のページへのリンクを希望しています。</string>
+    <string name="licenses_note_pieces_cburnett">cburnett セットのチェスの駒の画像です。GPL / CC BY-SA のデュアルライセンスで、ここでは GPL で使用しています。</string>
     <string name="share_row_title">アプリを共有</string>
     <string name="share_row_subtitle">APKを友達に送る</string>
     <string name="share_wifi_title">Wi-Fiで共有</string>

@@ -123,6 +123,7 @@
     <string name="app_style_device_hint">Die Farben kommen aus deinem Hintergrundbild (Material You) und ändern sich mit ihm.</string>
     <string name="appearance_board_theme">Brettfarben</string>
     <string name="appearance_pieces">Figuren</string>
+    <string name="piece_set_cburnett">MyChess</string>
     <string name="piece_set_classic">Klassisch</string>
     <string name="piece_set_outline">Kontur</string>
     <string name="piece_set_pastel">Pastell</string>
@@ -188,6 +189,7 @@
     <string name="licenses_group_assets">Materialien</string>
     <string name="licenses_note_icons">Oberflächen-Symbole aus dem Set Material Symbols, bezogen über IconBuddy. Der Text der Apache-2.0-Lizenz steht unter „Bibliotheken“.</string>
     <string name="licenses_note_pieces">Bilder der Schachfiguren. Die CC0-Lizenz verlangt keine Namensnennung, der Autor bittet aber um einen Link zu seiner Seite.</string>
+    <string name="licenses_note_pieces_cburnett">Bilder der Schachfiguren aus dem cburnett-Satz. Doppelt lizenziert (GPL / CC BY-SA), hier unter der GPL verwendet.</string>
     <string name="share_row_title">App teilen</string>
     <string name="share_row_subtitle">APK an einen Freund senden</string>
     <string name="share_wifi_title">Per WLAN teilen</string>

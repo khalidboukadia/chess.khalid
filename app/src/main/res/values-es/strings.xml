@@ -123,6 +123,7 @@
     <string name="app_style_device_hint">Los colores se toman de tu fondo de pantalla (Material You) y cambian con él.</string>
     <string name="appearance_board_theme">Colores del tablero</string>
     <string name="appearance_pieces">Piezas</string>
+    <string name="piece_set_cburnett">MyChess</string>
     <string name="piece_set_classic">Clásicas</string>
     <string name="piece_set_outline">Contorno</string>
     <string name="piece_set_pastel">Pastel</string>
@@ -188,6 +189,7 @@
     <string name="licenses_group_assets">Recursos</string>
     <string name="licenses_note_icons">Iconos de la interfaz del conjunto Material Symbols, obtenidos a través de IconBuddy. El texto de Apache 2.0 está en Bibliotecas.</string>
     <string name="licenses_note_pieces">Imágenes de las piezas de ajedrez. La licencia CC0 no exige atribución, pero el autor pide un enlace a su página.</string>
+    <string name="licenses_note_pieces_cburnett">Imágenes de las piezas del conjunto cburnett. Doble licencia GPL / CC BY-SA; se usan aquí bajo la GPL.</string>
     <string name="share_row_title">Compartir la aplicación</string>
     <string name="share_row_subtitle">Envía el APK a un amigo</string>
     <string name="share_wifi_title">Compartir por Wi-Fi</string>

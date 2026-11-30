@@ -10,6 +10,17 @@ import cc.skysparkle.matewave.engine.PieceType
 
 /** Piece pictures, white and black, in PieceType order: pawn, knight, bishop, rook, queen, king. */
 enum class PieceSet(val titleRes: Int, private val white: IntArray, private val black: IntArray) {
+    CBURNETT(
+        R.string.piece_set_cburnett,
+        intArrayOf(
+            R.drawable.piece_cburnett_white_pawn, R.drawable.piece_cburnett_white_knight, R.drawable.piece_cburnett_white_bishop,
+            R.drawable.piece_cburnett_white_rook, R.drawable.piece_cburnett_white_queen, R.drawable.piece_cburnett_white_king
+        ),
+        intArrayOf(
+            R.drawable.piece_cburnett_black_pawn, R.drawable.piece_cburnett_black_knight, R.drawable.piece_cburnett_black_bishop,
+            R.drawable.piece_cburnett_black_rook, R.drawable.piece_cburnett_black_queen, R.drawable.piece_cburnett_black_king
+        )
+    ),
     CLASSIC(
         R.string.piece_set_classic,
         intArrayOf(
@@ -75,13 +86,13 @@ object PieceSetState {
     private const val PREFS = "board_appearance"
     private const val KEY = "piece_set"
 
-    var current by mutableStateOf(PieceSet.CLASSIC)
+    var current by mutableStateOf(PieceSet.CBURNETT)
         private set
 
     /** Reads the saved set; call once before the first frame. */
     fun load(context: Context) {
         val saved = prefs(context).getString(KEY, null)
-        current = PieceSet.entries.firstOrNull { it.name == saved } ?: PieceSet.CLASSIC
+        current = PieceSet.entries.firstOrNull { it.name == saved } ?: PieceSet.CBURNETT
     }
 
     fun select(context: Context, set: PieceSet) {

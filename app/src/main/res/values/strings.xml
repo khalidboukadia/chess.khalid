@@ -123,6 +123,7 @@
     <string name="app_style_device_hint">Colors are taken from your wallpaper (Material You) and change with it.</string>
     <string name="appearance_board_theme">Board colors</string>
     <string name="appearance_pieces">Pieces</string>
+    <string name="piece_set_cburnett">MyChess</string>
     <string name="piece_set_classic">Classic</string>
     <string name="piece_set_outline">Outline</string>
     <string name="piece_set_pastel">Pastel</string>
@@ -188,6 +189,7 @@
     <string name="licenses_group_assets">Assets</string>
     <string name="licenses_note_icons">Interface icons from the Material Symbols set, obtained via IconBuddy. The Apache 2.0 text is under Libraries.</string>
     <string name="licenses_note_pieces">Chess piece images. The CC0 license does not require attribution, but the author asks for a link to their page.</string>
+    <string name="licenses_note_pieces_cburnett">Chess piece images, rasterized from the cburnett set. Dual GPL / CC BY-SA; used here under the GPL.</string>
     <string name="share_row_title">Share the app</string>
     <string name="share_row_subtitle">Send the APK to a friend</string>
     <string name="share_wifi_title">Share via Wi-Fi</string>
