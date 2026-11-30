@@ -145,8 +145,6 @@ fun ChessBoardView(
                                 dragSquare = src
                                 dragPos = start
 
-                                if (currentSelected == src) cc.skysparkle.matewave.settings.Haptics.select()
-
                                 if (currentSelected != src) currentOnSquareClick(src)
                             }
                         },

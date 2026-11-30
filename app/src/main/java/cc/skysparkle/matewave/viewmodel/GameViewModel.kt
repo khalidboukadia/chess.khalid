@@ -336,8 +336,6 @@ class GameViewModel : ViewModel() {
         if (selected == null) {
             val legal = ChessEngine.legalMovesFrom(state.board, square)
             if (legal.isNotEmpty()) {
-                SoundManager.playSelect()
-                Haptics.select()
                 _uiState.value = state.copy(selectedSquare = square, legalTargetsFromSelected = legal)
             }
             return
@@ -351,10 +349,6 @@ class GameViewModel : ViewModel() {
         val chosen = state.legalTargetsFromSelected.filter { it.to == square }
         if (chosen.isEmpty()) {
             val legal = ChessEngine.legalMovesFrom(state.board, square)
-            if (legal.isNotEmpty()) {
-                SoundManager.playSelect()
-                Haptics.select()
-            }
             _uiState.value = state.copy(
                 selectedSquare = if (legal.isNotEmpty()) square else null,
                 legalTargetsFromSelected = legal
