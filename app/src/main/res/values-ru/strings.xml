@@ -8,7 +8,6 @@
     <string name="greeting_night">Доброй ночи</string>
 
     <string name="continue_game_title">Продолжить партию</string>
-    <string name="quick_game_title">Быстрая игра</string>
     <string name="mode_ai_title">Против ИИ</string>
     <string name="mode_ai_subtitle">Выберите сложность</string>
     <string name="mode_online_title">С другом</string>

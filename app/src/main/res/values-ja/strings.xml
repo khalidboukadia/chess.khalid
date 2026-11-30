@@ -6,7 +6,6 @@
     <string name="greeting_evening">こんばんは</string>
     <string name="greeting_night">おやすみなさい</string>
     <string name="continue_game_title">対局を続ける</string>
-    <string name="quick_game_title">クイックゲーム</string>
     <string name="mode_ai_title">AIと対戦</string>
     <string name="mode_ai_subtitle">難易度を選択</string>
     <string name="mode_online_title">友達と対戦</string>

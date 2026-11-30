@@ -82,7 +82,6 @@ fun MainMenuScreen(
     viewModel: GameViewModel,
     studyViewModel: cc.skysparkle.matewave.viewmodel.OpeningStudyViewModel,
     onContinueGame: () -> Unit,
-    onQuickGame: () -> Unit,
     onVsAiClick: () -> Unit,
     onPuzzlesClick: () -> Unit,
     onStudyClick: () -> Unit,
@@ -95,7 +94,6 @@ fun MainMenuScreen(
     val resumable by viewModel.resumable.collectAsState()
     val ongoing = resumable
     val profile = remember { cc.skysparkle.matewave.data.ProfileStore.get() }
-    val lastSetup = remember { cc.skysparkle.matewave.settings.LastGameSetup(context) }
     LaunchedEffect(Unit) { studyViewModel.init(context) }
     val study by studyViewModel.overview.collectAsState()
 
@@ -173,18 +171,9 @@ fun MainMenuScreen(
                             modifier = Modifier.weight(1f).fillMaxWidth(),
                             onClick = { if (profile.levelChosen) onVsPlayerClick() else showRatingGate = true }
                         )
-                        // The most urgent thing takes this slot: an unfinished game, otherwise a quick rematch.
+                        // An unfinished game appears here so it can be resumed.
                         if (ongoing != null) {
                             ContinueCard(ongoing, Modifier.weight(1f).fillMaxWidth(), onContinueGame)
-                        } else {
-                            SmallModeCard(
-                                iconRes = R.drawable.ic_quick_game,
-                                title = stringResource(R.string.quick_game_title),
-                                subtitle = stringResource(difficultyName(lastSetup.aiDifficulty)) +
-                                    " · " + lastSetup.aiTime.displayName(),
-                                modifier = Modifier.weight(1f).fillMaxWidth(),
-                                onClick = { if (profile.levelChosen) onQuickGame() else showRatingGate = true }
-                            )
                         }
                     }
                 }

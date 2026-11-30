@@ -168,18 +168,6 @@ private fun AppNavHost() {
                 onContinueGame = {
                     if (viewModel.resumeVsAi()) navController.navigate("game")
                 },
-                onQuickGame = {
-                    // Quick game repeats the last setup against the AI.
-                    val last = cc.skysparkle.matewave.settings.LastGameSetup(context)
-                    val color = last.aiColor
-                    viewModel.startVsAi(
-                        last.aiDifficulty,
-                        color ?: listOf(PieceColor.WHITE, PieceColor.BLACK).random(),
-                        last.aiTime,
-                        randomColor = color == null
-                    )
-                    navController.navigate("game")
-                },
                 onVsAiClick = { navController.navigate("vsAiSetup") },
                 onPuzzlesClick = {
                     val puzzle = cc.skysparkle.matewave.puzzles.PuzzleRepository.pickForRating(

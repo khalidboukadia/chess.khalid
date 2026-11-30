@@ -6,7 +6,6 @@
     <string name="greeting_evening">Good evening</string>
     <string name="greeting_night">Good night</string>
     <string name="continue_game_title">Continue game</string>
-    <string name="quick_game_title">Quick game</string>
     <string name="mode_ai_title">Vs AI</string>
     <string name="mode_ai_subtitle">Choose difficulty</string>
     <string name="mode_online_title">Vs a friend</string>

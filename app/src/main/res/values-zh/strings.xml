@@ -6,7 +6,6 @@
     <string name="greeting_evening">晚上好</string>
     <string name="greeting_night">晚安</string>
     <string name="continue_game_title">继续对局</string>
-    <string name="quick_game_title">快速对局</string>
     <string name="mode_ai_title">对战 AI</string>
     <string name="mode_ai_subtitle">选择难度</string>
     <string name="mode_online_title">好友对战</string>

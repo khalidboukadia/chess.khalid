@@ -6,7 +6,6 @@
     <string name="greeting_evening">Labas vakaras</string>
     <string name="greeting_night">Labos nakties</string>
     <string name="continue_game_title">Tęsti partiją</string>
-    <string name="quick_game_title">Greitas žaidimas</string>
     <string name="mode_ai_title">Prieš DI</string>
     <string name="mode_ai_subtitle">Pasirinkite sudėtingumą</string>
     <string name="mode_online_title">Su draugu</string>
