@@ -4,12 +4,18 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Paint
 import android.graphics.Typeface
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animate
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,6 +39,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import cc.skysparkle.matewave.engine.Board
 import cc.skysparkle.matewave.engine.Move
+import cc.skysparkle.matewave.engine.Piece
 import cc.skysparkle.matewave.engine.PieceColor
 import cc.skysparkle.matewave.engine.PieceType
 import cc.skysparkle.matewave.settings.BoardAppearance
@@ -115,6 +122,27 @@ fun ChessBoardView(
     val currentSelected by rememberUpdatedState(selectedSquare)
     val currentTargetMask by rememberUpdatedState(targetMask)
 
+    // Piece animation, as in Lichess (chessground): pieces slide to their new square with an
+    // ease-in-out-cubic curve and captured pieces fade out, both over 150 ms.
+    val motion = remember { PieceMotion() }
+    var progress by remember { mutableFloatStateOf(1f) }
+    val animationsOn = remember { animatorScale(context) > 0f }
+    val snapshot = motion.snapshot
+    if (snapshot == null) {
+        motion.snapshot = board.squares.copyOf()
+    } else if (!snapshot.contentEquals(board.squares)) {
+        motion.prepare(snapshot, board.squares)
+        motion.snapshot = board.squares.copyOf()
+        motion.version++
+        progress = if (animationsOn && motion.active) 0f else 1f
+    }
+    LaunchedEffect(motion.version) {
+        if (motion.version > 0 && animationsOn && motion.active) {
+            animate(0f, 1f, animationSpec = tween(PIECE_ANIM_MS, easing = LinearEasing)) { v, _ -> progress = v }
+            progress = 1f
+        }
+    }
+
     var dragSquare by remember { mutableStateOf<Int?>(null) }
     var dragPos by remember { mutableStateOf<Offset?>(null) }
 
@@ -161,6 +189,7 @@ fun ChessBoardView(
                                 if (target >= 0 && target != src &&
                                     ((currentTargetMask shr target) and 1L) != 0L
                                 ) {
+                                    motion.skip = intArrayOf(src, target)
                                     currentOnSquareClick(target)
                                 }
                             }
@@ -241,6 +270,29 @@ fun ChessBoardView(
                         }
                     }
 
+                    val t = progress
+                    val animating = t < 1f
+                    val slide = if (animating) 1f - SLIDE_EASING.transform(t) else 0f
+
+                    // A captured piece fades out under the piece that takes its square.
+                    if (animating) {
+                        val alpha = 1f - FADE_EASING.transform(t)
+                        for ((sq, piece) in motion.fading) {
+                            val col = if (flipped) 7 - sq % 8 else sq % 8
+                            val row = if (flipped) sq / 8 else 7 - sq / 8
+                            drawImage(
+                                image = pieceImages[PieceImages.indexOf(piece.type, piece.color)],
+                                dstOffset = IntOffset(
+                                    (col * cell + inset).roundToInt(),
+                                    (row * cell + inset).roundToInt()
+                                ),
+                                dstSize = pieceDst,
+                                alpha = alpha,
+                                filterQuality = FilterQuality.Medium
+                            )
+                        }
+                    }
+
                     for (row in 0 until 8) {
                         for (col in 0 until 8) {
                             val displayRank = if (flipped) row else 7 - row
@@ -248,12 +300,20 @@ fun ChessBoardView(
                             val pieceSq = displayRank * 8 + displayFile
                             if (pieceSq == liftedSq) continue
                             val piece = board.pieceAt(pieceSq) ?: continue
+                            var x = col * cell + inset
+                            var y = row * cell + inset
+                            if (animating) {
+                                val from = motion.moving[pieceSq]
+                                if (from != null && from.first == piece) {
+                                    val fromCol = if (flipped) 7 - from.second % 8 else from.second % 8
+                                    val fromRow = if (flipped) from.second / 8 else 7 - from.second / 8
+                                    x += (fromCol - col) * cell * slide
+                                    y += (fromRow - row) * cell * slide
+                                }
+                            }
                             drawImage(
                                 image = pieceImages[PieceImages.indexOf(piece.type, piece.color)],
-                                dstOffset = IntOffset(
-                                    (col * cell + inset).roundToInt(),
-                                    (row * cell + inset).roundToInt()
-                                ),
+                                dstOffset = IntOffset(x.roundToInt(), y.roundToInt()),
                                 dstSize = pieceDst,
                                 filterQuality = FilterQuality.Medium
                             )
@@ -300,6 +360,74 @@ fun ChessBoardView(
 }
 
 private const val LIFT_SCALE = 1.6f
+
+/** Lichess animates a move in 150 ms. */
+private const val PIECE_ANIM_MS = 150
+/** Flutter's Curves.easeInOutCubic, used by Lichess for sliding pieces. */
+private val SLIDE_EASING = CubicBezierEasing(0.645f, 0.045f, 0.355f, 1f)
+/** Flutter's Curves.easeInQuad, used by Lichess for pieces fading out. */
+private val FADE_EASING = CubicBezierEasing(0.55f, 0.085f, 0.68f, 0.53f)
+
+private fun animatorScale(context: Context): Float = runCatching {
+    android.provider.Settings.Global.getFloat(
+        context.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f
+    )
+}.getOrDefault(1f)
+
+/**
+ * What moved between two positions, worked out the way chessground does it: every piece that
+ * appeared on a square slides in from the closest square that lost the same piece; pieces that
+ * lost their square without sliding anywhere (captured) fade out.
+ */
+private class PieceMotion {
+    var snapshot: Array<Piece?>? = null
+    var version = 0
+    /** Squares (the dragged piece's origin and drop) that must not animate: it is already there. */
+    var skip: IntArray? = null
+    /** Destination square -> piece and the square it comes from. */
+    var moving: Map<Int, Pair<Piece, Int>> = emptyMap()
+    var fading: Map<Int, Piece> = emptyMap()
+    val active: Boolean get() = moving.isNotEmpty() || fading.isNotEmpty()
+
+    fun prepare(old: Array<Piece?>, new: Array<Piece?>) {
+        val skipped = skip
+        skip = null
+        val appeared = ArrayList<Int>()
+        val vanished = ArrayList<Int>()
+        for (sq in 0 until 64) {
+            if (skipped != null && sq in skipped) continue
+            if (old[sq] == new[sq]) continue
+            if (new[sq] != null) appeared.add(sq)
+            if (old[sq] != null) vanished.add(sq)
+        }
+        // A whole new position (puzzle, new game, takeback far back) is shown at once.
+        if (appeared.size + vanished.size > MAX_ANIMATED_CHANGES) {
+            moving = emptyMap(); fading = emptyMap()
+            return
+        }
+        val slides = HashMap<Int, Pair<Piece, Int>>()
+        val origins = HashSet<Int>()
+        for (to in appeared) {
+            val piece = new[to] ?: continue
+            var best = -1
+            var bestDist = Int.MAX_VALUE
+            for (from in vanished) {
+                if (old[from] != piece) continue
+                val dx = to % 8 - from % 8
+                val dy = to / 8 - from / 8
+                val d = dx * dx + dy * dy
+                if (d < bestDist) { bestDist = d; best = from }
+            }
+            if (best >= 0) { slides[to] = piece to best; origins.add(best) }
+        }
+        val gone = HashMap<Int, Piece>()
+        for (sq in vanished) if (sq !in origins) old[sq]?.let { gone[sq] = it }
+        moving = slides
+        fading = gone
+    }
+}
+
+private const val MAX_ANIMATED_CHANGES = 8
 
 private fun squareAt(x: Float, y: Float, boardPx: Float, flipped: Boolean): Int {
     if (x < 0f || y < 0f || x >= boardPx || y >= boardPx) return -1
