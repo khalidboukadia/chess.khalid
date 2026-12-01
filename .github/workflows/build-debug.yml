@@ -5,7 +5,7 @@ name: Build installable APK
 on:
   workflow_dispatch:
   push:
-    branches: [add-mychess-piece-set]
+    branches: [full-version-backup]
 
 permissions:
   contents: write
@@ -37,9 +37,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-          cp "$apk" Matewave-debug.apk
-          gh release delete phone-build --cleanup-tag --yes || true
-          gh release create phone-build Matewave-debug.apk \
+          cp "$apk" Matewave-full-debug.apk
+          gh release delete full-version --cleanup-tag --yes || true
+          gh release create full-version Matewave-full-debug.apk \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Phone build" \
-            --notes "Installable APK from commit ${GITHUB_SHA::7}"
+            --title "Full version (backup)" \
+            --notes "Full app before it was reduced to two-phone play only. Commit ${GITHUB_SHA::7}"
