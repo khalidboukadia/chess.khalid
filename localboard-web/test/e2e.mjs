@@ -66,7 +66,8 @@ const browser = await chromium.launch();
   const { ctx, page, errors } = await open(browser, { viewport: { width: 420, height: 800 } });
 
   await test('the page uses Chessground (one cg-wrap, cg-board, pieces) and chess.js', async () => {
-    eq(await page.locator('.cg-wrap').count(), 1);
+    eq(await page.locator('#board.cg-wrap').count(), 1);
+    eq(await page.locator('cg-board').count(), 1);
     eq(await page.locator('cg-board piece').count(), 32);
     eq(await fen(page), START);
     eq(await page.evaluate(() => window.__cgCreated), 1);
@@ -208,7 +209,8 @@ const browser = await chromium.launch();
   await test('the board was never recreated', async () => {
     eq(await page.evaluate(() => window.__cgCreated), 1);
     eq(await page.evaluate(() => document.querySelector('cg-board').__mark), 'same-board');
-    eq(await page.locator('.cg-wrap').count(), 1);
+    eq(await page.locator('#board.cg-wrap').count(), 1);
+    eq(await page.locator('cg-board').count(), 1);
   });
 
   await test('no errors were logged by the page', async () => { eq(errors, []); });
