@@ -21,8 +21,27 @@ await build({
   legalComments: 'none',
 });
 
+// Table-top chess: the black pieces face the black player, so Chessground's own black piece
+// images are turned half a turn (the pieces themselves stay Chessground's movable elements).
+function turnBlackPieces(css) {
+  let turned = 0;
+  const out = css.replace(
+    /(\.cg-wrap piece\.\w+\.black\s*\{\s*background-image:\s*url\('data:image\/svg\+xml;base64,)([A-Za-z0-9+/=]+)('\))/g,
+    (_, head, b64, tail) => {
+      const svg = Buffer.from(b64, 'base64').toString('utf8');
+      const open = svg.indexOf('>');
+      const upside = svg.slice(0, open + 1) + '<g transform="rotate(180 22.5 22.5)">' + svg.slice(open + 1).replace('</svg>', '</g></svg>');
+      turned++;
+      return head + Buffer.from(upside, 'utf8').toString('base64') + tail;
+    },
+  );
+  if (turned !== 6) throw new Error(`expected 6 black piece images, found ${turned}`);
+  return out;
+}
+
 const css = ['chessground.base.css', 'chessground.brown.css', 'chessground.cburnett.css']
   .map((f) => readFileSync(resolve(cg, f), 'utf8'))
+  .map((c, i) => (i === 2 ? turnBlackPieces(c) : c))
   .concat(readFileSync(resolve(here, 'src/style.css'), 'utf8'))
   .join('\n');
 writeFileSync(resolve(out, 'board.css'), css);

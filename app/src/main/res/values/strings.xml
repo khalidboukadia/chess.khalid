@@ -11,7 +11,7 @@
     <string name="mode_online_title">Vs a friend</string>
     <string name="mode_online_subtitle">Over Bluetooth or Wi-Fi nearby</string>
     <string name="mode_local_title">One phone</string>
-    <string name="mode_local_subtitle">Pass and play on this phone</string>
+    <string name="mode_local_subtitle">Face to face on one screen</string>
     <string name="puzzles_title">Chess puzzles</string>
     <string name="stats_dialog_title">Statistics</string>
     <string name="stats_dialog_summary">%1$d wins · %2$d%% · streak: %3$d</string>

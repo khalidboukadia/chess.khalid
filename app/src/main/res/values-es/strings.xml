@@ -11,7 +11,7 @@
     <string name="mode_online_title">Contra un amigo</string>
     <string name="mode_online_subtitle">Por Bluetooth o Wi-Fi cercano</string>
     <string name="mode_local_title">Un teléfono</string>
-    <string name="mode_local_subtitle">Pasar y jugar en este teléfono</string>
+    <string name="mode_local_subtitle">Cara a cara en una sola pantalla</string>
     <string name="puzzles_title">Problemas de ajedrez</string>
     <string name="stats_dialog_title">Estadísticas</string>
     <string name="stats_dialog_summary">%1$d victorias · %2$d%% · racha: %3$d</string>

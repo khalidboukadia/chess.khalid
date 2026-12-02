@@ -11,7 +11,7 @@
     <string name="mode_online_title">Su draugu</string>
     <string name="mode_online_subtitle">Per „Bluetooth“ arba „Wi-Fi“ netoliese</string>
     <string name="mode_local_title">Vienas telefonas</string>
-    <string name="mode_local_subtitle">Žaiskite paeiliui šiame telefone</string>
+    <string name="mode_local_subtitle">Veidu į veidą viename ekrane</string>
     <string name="puzzles_title">Šachmatų galvosūkiai</string>
     <string name="stats_dialog_title">Statistika</string>
     <string name="stats_dialog_summary">%1$d pergalių · %2$d%% · serija: %3$d</string>

@@ -8,15 +8,22 @@
   </head>
   <body>
     <main id="app">
-      <header id="top">
-        <div id="turn"></div>
-        <div id="status"></div>
+      <!-- Black sits on the far side of the phone: its bar is turned around to face them. -->
+      <header id="bar-top" class="bar" data-side="black">
+        <div class="info"><div id="turn-top" class="turn"></div><div id="status-top" class="status"></div></div>
+        <div class="buttons">
+          <button id="undo-top" class="undo" type="button"></button>
+          <button id="restart-top" class="restart" type="button"></button>
+        </div>
       </header>
       <div id="board-box"><div id="board" class="chessground"></div></div>
-      <footer id="controls">
-        <button id="undo" type="button"></button>
-        <button id="restart" type="button"></button>
-        <button id="home" type="button" hidden></button>
+      <footer id="bar-bottom" class="bar" data-side="white">
+        <div class="info"><div id="turn" class="turn"></div><div id="status" class="status"></div></div>
+        <div class="buttons">
+          <button id="undo" class="undo" type="button"></button>
+          <button id="restart" class="restart" type="button"></button>
+          <button id="home" class="home" type="button" hidden></button>
+        </div>
       </footer>
     </main>
     <div id="promo" hidden>

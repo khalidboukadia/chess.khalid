@@ -33,7 +33,13 @@ async function open(browser, opts = {}) {
 
 const fen = (page) => page.evaluate(() => window.__app.chess.fen());
 const piece = (page, sq) => page.evaluate((s) => { const p = window.__app.cg.state.pieces.get(s); return p ? p.color + ' ' + p.role : null; }, sq);
-const status = (page) => page.evaluate(() => ({ text: document.getElementById('status').textContent, state: document.getElementById('status').dataset.state, turn: document.getElementById('turn').textContent }));
+const status = (page) => page.evaluate(() => {
+  const d = (id) => document.getElementById(id);
+  const turn = d('bar-bottom').dataset.active === 'true' ? 'white' : d('bar-top').dataset.active === 'true' ? 'black' : 'none';
+  return { text: d('status').textContent, topText: d('status-top').textContent, state: d('status').dataset.state, turn };
+});
+const text = (page, id) => page.evaluate((i) => document.getElementById(i).textContent, id);
+const css = (page, sel, prop) => page.evaluate(([s, p]) => getComputedStyle(document.querySelector(s))[p], [sel, prop]);
 
 async function center(page, sq) {
   const r = await page.locator('#board').boundingBox();
@@ -73,7 +79,9 @@ const browser = await chromium.launch();
     eq(await page.evaluate(() => window.__cgCreated), 1);
     const a = await page.evaluate(() => window.__app.cg.state.animation);
     ok(a.enabled && a.duration >= 150, 'Chessground animation is on');
-    eq((await status(page)).turn, 'White to move');
+    eq((await status(page)).turn, 'white');
+    eq(await text(page, 'turn'), 'White to move');
+    eq(await text(page, 'turn-top'), 'Black');
   });
 
   await test('legal moves are shown when a piece is selected', async () => {
@@ -89,7 +97,7 @@ const browser = await chromium.launch();
     await drag(page, 'e2', 'e4');
     eq(await piece(page, 'e4'), 'white pawn');
     eq(await piece(page, 'e2'), null);
-    eq((await status(page)).turn, 'Black to move');
+    eq((await status(page)).turn, 'black');
     ok((await page.locator('square.last-move').count()) === 2, 'last move is highlighted');
   });
 
@@ -103,9 +111,9 @@ const browser = await chromium.launch();
 
   await test('turns alternate: black moves, then white', async () => {
     await drag(page, 'e7', 'e5');
-    eq((await status(page)).turn, 'White to move');
+    eq((await status(page)).turn, 'white');
     await drag(page, 'g1', 'f3');
-    eq((await status(page)).turn, 'Black to move');
+    eq((await status(page)).turn, 'black');
   });
 
   await test('castling (king side) moves king and rook', async () => {
@@ -124,7 +132,7 @@ const browser = await chromium.launch();
     ok((await fen(page)) !== before);
     eq(await piece(page, 'e1'), 'white king');
     eq(await piece(page, 'h1'), 'white rook');
-    eq((await status(page)).turn, 'White to move');
+    eq((await status(page)).turn, 'white');
     await page.click('#restart');
     await sleep(320);
     eq(await fen(page), START);
@@ -169,6 +177,7 @@ const browser = await chromium.launch();
     await drag(page, 'a7', 'a8');
     ok(await page.locator('#promo').isVisible(), 'dialog is shown');
     eq(await page.locator('#promo-choices button').count(), 4);
+    eq(await css(page, '#promo-card', 'transform'), 'none');
     await page.click('#promo-choices button[data-piece="n"]');
     await sleep(320);
     eq(await piece(page, 'a8'), 'white knight');
@@ -184,7 +193,7 @@ const browser = await chromium.launch();
     await sleep(320);
     eq(await piece(page, 'a7'), 'white pawn');
     eq(await piece(page, 'a8'), null);
-    eq((await status(page)).turn, 'White to move');
+    eq((await status(page)).turn, 'white');
   });
 
   await test('promotion to queen, rook and bishop also works', async () => {
@@ -204,6 +213,56 @@ const browser = await chromium.launch();
     const s = await status(page);
     eq(s.state, 'draw');
     ok(s.text.startsWith('Draw'), s.text);
+  });
+
+  await test('table play: black pieces are upside down, white pieces upright', async () => {
+    await page.click('#restart');
+    await sleep(300);
+    const decode = async (sel) => {
+      const bg = await css(page, sel, 'backgroundImage');
+      const b64 = bg.match(/base64,([^"')]+)/)[1];
+      return Buffer.from(b64, 'base64').toString('utf8');
+    };
+    ok((await decode('piece.black.pawn')).includes('rotate(180'), 'black pawn is turned');
+    ok((await decode('piece.black.king')).includes('rotate(180'), 'black king is turned');
+    ok(!(await decode('piece.white.pawn')).includes('rotate'), 'white pawn is upright');
+    eq(await page.locator('cg-board piece.black').count(), 16);
+  });
+
+  await test('table play: the black player has a turned bar with their own buttons', async () => {
+    ok((await css(page, '#bar-top', 'transform')).startsWith('matrix(-1'), 'top bar is turned half a turn');
+    eq(await css(page, '#bar-bottom', 'transform'), 'none');
+    await drag(page, 'e2', 'e4');
+    eq(await text(page, 'turn-top'), 'Black to move');
+    eq(await text(page, 'turn'), 'White');
+    eq((await page.evaluate(() => document.getElementById('bar-top').dataset.active)), 'true');
+    await page.click('#undo-top');
+    await sleep(320);
+    eq(await fen(page), START);
+    await drag(page, 'e2', 'e4');
+    await page.click('#restart-top');
+    await sleep(320);
+    eq(await fen(page), START);
+  });
+
+  await test('table play: both bars show the game status', async () => {
+    await play(page, 'f2f3 e7e5 g2g4 d8h4');
+    const s = await status(page);
+    ok(s.text.includes('Black wins') && s.topText === s.text, `${s.text} / ${s.topText}`);
+    eq(s.turn, 'none');
+    await page.click('#restart');
+    await sleep(300);
+  });
+
+  await test('table play: a black promotion is offered facing the black player', async () => {
+    await page.evaluate(() => window.__app.loadFen('k7/8/8/8/8/8/p6K/8 b - - 0 1'));
+    await sleep(300);
+    await drag(page, 'a2', 'a1');
+    ok(await page.locator('#promo').isVisible(), 'dialog is shown');
+    ok((await css(page, '#promo-card', 'transform')).startsWith('matrix(-1'), 'dialog is turned');
+    await page.click('#promo-choices button[data-piece="q"]');
+    await sleep(320);
+    eq(await piece(page, 'a1'), 'black queen');
   });
 
   await test('the board was never recreated', async () => {
@@ -249,7 +308,7 @@ const browser = await chromium.launch();
   await test('touch: drag with a finger moves a piece', async () => {
     await touchDrag(page, client, 'e2', 'e4');
     eq(await piece(page, 'e4'), 'white pawn');
-    eq((await status(page)).turn, 'Black to move');
+    eq((await status(page)).turn, 'black');
   });
   await test('touch: tap a piece, then tap its destination', async () => {
     const a = await center(page, 'g8'), b = await center(page, 'f6');

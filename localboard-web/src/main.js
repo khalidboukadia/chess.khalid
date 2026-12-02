@@ -55,8 +55,7 @@ function sync() {
 
 function renderStatus() {
   const turn = chess.turn();
-  const name = T[colorName(turn)];
-  const status = $('status');
+  const over = chess.isGameOver();
   let text = '';
   let alert = false;
   if (chess.isCheckmate()) { text = T.mate.replace('{c}', T[colorName(turn === 'w' ? 'b' : 'w')]); alert = true; }
@@ -66,11 +65,21 @@ function renderStatus() {
   else if (chess.isDrawByFiftyMoves()) text = T.fifty;
   else if (chess.isDraw()) text = T.draw;
   else if (chess.isCheck()) { text = T.check; alert = true; }
-  $('turn').textContent = chess.isGameOver() ? '' : T.toMove.replace('{c}', name);
-  status.textContent = text;
-  status.className = alert ? 'alert' : '';
-  status.dataset.state = chess.isCheckmate() ? 'checkmate' : chess.isGameOver() ? 'draw' : chess.isCheck() ? 'check' : '';
-  $('undo').disabled = chess.history().length === 0;
+  const state = chess.isCheckmate() ? 'checkmate' : over ? 'draw' : chess.isCheck() ? 'check' : '';
+  // Each player has a bar on their own side of the phone.
+  for (const [bar, suffix, side] of [['bar-bottom', '', 'w'], ['bar-top', '-top', 'b']]) {
+    const mine = turn === side && !over;
+    const el = $(bar);
+    el.dataset.active = mine ? 'true' : 'false';
+    $('turn' + suffix).textContent = mine ? T.toMove.replace('{c}', T[colorName(side)]) : T[colorName(side)];
+    const status = $('status' + suffix);
+    status.textContent = text;
+    status.className = 'status' + (alert ? ' alert' : '');
+    status.dataset.state = state;
+  }
+  const none = chess.history().length === 0;
+  $('undo').disabled = none;
+  $('undo-top').disabled = none;
 }
 
 function isPromotion(from, to) {
@@ -105,6 +114,8 @@ function askPromotion(turn, done) {
     p.classList.remove('white', 'black');
     p.classList.add(colorName(turn));
   }
+  // The choice faces whoever is promoting.
+  $('promo-card').className = colorName(turn);
   const finish = (piece) => {
     box.hidden = true;
     box.onclick = null;
@@ -131,13 +142,13 @@ const cg = Chessground(board, {
   movable: { free: false, color: 'white', dests: legalDests(), showDests: true, events: { after: onUserMove } },
 });
 
-$('undo').textContent = T.undo;
-$('restart').textContent = T.restart;
+for (const id of ['undo', 'undo-top']) $(id).textContent = T.undo;
+for (const id of ['restart', 'restart-top']) $(id).textContent = T.restart;
 $('home').textContent = T.home;
 $('promo-title').textContent = T.promote;
 
-$('undo').onclick = () => { if (chess.undo()) sync(); };
-$('restart').onclick = () => { chess.reset(); sync(); };
+for (const id of ['undo', 'undo-top']) $(id).onclick = () => { if (chess.undo()) sync(); };
+for (const id of ['restart', 'restart-top']) $(id).onclick = () => { chess.reset(); sync(); };
 if (window.Android && typeof window.Android.exit === 'function') {
   $('home').hidden = false;
   $('home').onclick = () => window.Android.exit();
