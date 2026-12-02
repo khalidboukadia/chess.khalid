@@ -74,10 +74,6 @@ private val LIBRARIES = listOf(
         "https://developer.android.com/jetpack/androidx"
     ),
     LicenseEntry(
-        "ZXing Core (QR codes)", "ZXing authors", "3.5.4", APACHE,
-        "https://github.com/zxing/zxing"
-    ),
-    LicenseEntry(
         "kotlinx.coroutines", "JetBrains", "1.11.0", APACHE,
         "https://github.com/Kotlin/kotlinx.coroutines"
     ),
@@ -87,29 +83,10 @@ private val LIBRARIES = listOf(
     )
 )
 
-private val DATA = listOf(
-    LicenseEntry(
-        "Lichess Puzzle Database", "Lichess", null, "CC0 1.0",
-        "https://database.lichess.org/#puzzles", R.string.licenses_note_puzzles
-    ),
-    LicenseEntry(
-        "Lichess Standard Games Database (2013-05)", "Lichess", null, "CC0 1.0",
-        "https://database.lichess.org/#standard_games", R.string.licenses_note_games
-    ),
-    LicenseEntry(
-        "lichess-org/chess-openings", "Lichess contributors", null, "CC0 1.0",
-        "https://github.com/lichess-org/chess-openings", R.string.licenses_note_openings
-    )
-)
-
 private val ASSETS = listOf(
     LicenseEntry(
         "Material Symbols", "Google", null, APACHE,
         "https://iconbuddy.com/material-symbols", R.string.licenses_note_icons
-    ),
-    LicenseEntry(
-        "Vector Chess Pieces", "RhosGFX", null, "CC0 1.0",
-        "https://rhosgfx.itch.io/vector-chess-pieces", R.string.licenses_note_pieces
     ),
     LicenseEntry(
         "Chessground (one-phone board)", "Lichess contributors", "10.5.0", "GPL-3.0-or-later",
@@ -133,13 +110,6 @@ private val ASSETS = listOf(
     )
 )
 
-private val RADIO = listOf(
-    LicenseEntry(
-        "Radio Swiss Jazz", "SRG SSR", null, "\u00A9 SRG SSR",
-        "https://www.radioswissjazz.ch/en/reception/internet", R.string.licenses_note_swissjazz
-    )
-)
-
 @Composable
 fun LicensesScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -160,23 +130,12 @@ fun LicensesScreen(onBack: () -> Unit) {
             Text(stringResource(R.string.licenses_apache_full), color = ink)
         }
 
-        SetupSectionLabel(stringResource(R.string.licenses_group_data))
-        DATA.forEach { entry -> LicenseCard(entry) { openUrl(context, entry.url) } }
-
         SetupSectionLabel(stringResource(R.string.licenses_group_assets))
         ASSETS.forEach { entry -> LicenseCard(entry) { openUrl(context, entry.url) } }
         GlassOutlinedButton(onClick = { showOfl = true }, modifier = Modifier.fillMaxWidth()) {
             ButtonIcon(R.drawable.ic_copyright)
             Text(stringResource(R.string.licenses_ofl_full), color = ink)
         }
-
-        SetupSectionLabel(stringResource(R.string.licenses_group_radio))
-        Text(
-            stringResource(R.string.licenses_radio_hint),
-            color = ink.copy(alpha = 0.6f),
-            style = MaterialTheme.typography.bodySmall
-        )
-        RADIO.forEach { entry -> LicenseCard(entry) { openUrl(context, entry.url) } }
     }
 
     if (showApache) {
