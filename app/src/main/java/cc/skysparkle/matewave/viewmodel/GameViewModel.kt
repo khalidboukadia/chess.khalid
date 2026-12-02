@@ -2,17 +2,13 @@ package cc.skysparkle.matewave.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import cc.skysparkle.matewave.ai.AiDifficulty
-import cc.skysparkle.matewave.ai.ChessAI
 import cc.skysparkle.matewave.audio.SoundManager
 import cc.skysparkle.matewave.clock.ClockState
 import cc.skysparkle.matewave.clock.GameClock
 import cc.skysparkle.matewave.clock.TimeControl
 import cc.skysparkle.matewave.data.FriendsStore
-import cc.skysparkle.matewave.data.GameSaveStore
 import cc.skysparkle.matewave.data.Profile
 import cc.skysparkle.matewave.data.ProfileStore
-import cc.skysparkle.matewave.data.SavedGame
 import cc.skysparkle.matewave.engine.Board
 import cc.skysparkle.matewave.engine.ChessEngine
 import cc.skysparkle.matewave.engine.GameStatus
@@ -28,21 +24,11 @@ import cc.skysparkle.matewave.network.NetworkLog
 import cc.skysparkle.matewave.network.NetworkMetrics
 import cc.skysparkle.matewave.network.PeerLimits
 import cc.skysparkle.matewave.network.TransportType
-import cc.skysparkle.matewave.puzzles.Puzzle
 import cc.skysparkle.matewave.security.DeviceKeys
 import cc.skysparkle.matewave.security.KnownPeers
 import cc.skysparkle.matewave.security.SessionAuth
 import cc.skysparkle.matewave.security.TrustResult
 import cc.skysparkle.matewave.settings.Haptics
-import cc.skysparkle.matewave.spectate.MAX_SPECTATORS
-import cc.skysparkle.matewave.spectate.SpectatorAdvert
-import cc.skysparkle.matewave.spectate.SpectatorBroadcaster
-import cc.skysparkle.matewave.spectate.SpectatorClock
-import cc.skysparkle.matewave.spectate.SpectatorHub
-import cc.skysparkle.matewave.spectate.SpectatorPlayer
-import cc.skysparkle.matewave.spectate.SpectatorResult
-import cc.skysparkle.matewave.spectate.SpectatorResults
-import cc.skysparkle.matewave.spectate.SpectatorSnapshot
 import cc.skysparkle.matewave.stats.Stats
 import cc.skysparkle.matewave.ui.components.isAcceptableIncomingImage
 import kotlinx.coroutines.Dispatchers
@@ -50,13 +36,12 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 enum class HandshakeState { DISCONNECTED, TRANSPORT_CONNECTED, AUTHENTICATING, PLAYING }
 
-enum class GameMode { VS_AI, PUZZLE, VS_PLAYER_NETWORK }
+enum class GameMode { VS_PLAYER_NETWORK }
 
 data class GameUiState(
     val board: Board = Board.startPosition(),
@@ -68,18 +53,9 @@ data class GameUiState(
     val moveSans: List<String> = emptyList(),
     val status: GameStatus = GameStatus.ONGOING,
     val myColor: PieceColor = PieceColor.WHITE,
-    val mode: GameMode = GameMode.VS_AI,
+    val mode: GameMode = GameMode.VS_PLAYER_NETWORK,
 
     val gameStarted: Boolean = false,
-    val aiDifficulty: AiDifficulty = AiDifficulty.MEDIUM,
-    val puzzle: Puzzle? = null,
-    val puzzleMoveIndex: Int = 0,
-    val puzzleSolved: Boolean = false,
-    val puzzleFailedAttempt: Boolean = false,
-    val puzzleStarted: Boolean = false,
-    val puzzleAutoMoving: Boolean = false,
-    val puzzleHintFrom: Int? = null,
-    val puzzleSolutionRevealed: Boolean = false,
     val timedOutSide: PieceColor? = null,
     val resignedSide: PieceColor? = null,
     val connectionState: ConnectionState = ConnectionState.DISCONNECTED,
@@ -104,10 +80,7 @@ data class GameUiState(
     val opponentLeftMidGame: Boolean = false,
     val rematchOfferFromOpponent: Boolean = false,
 
-    val activeTransport: TransportType? = null,
-
-    /** Spectators watching this LAN game, shown to both players. */
-    val spectatorCount: Int = 0
+    val activeTransport: TransportType? = null
 )
 
 data class PendingPromotion(val from: Int, val to: Int)
@@ -120,11 +93,8 @@ data class ChatEntry(
 
 enum class OpponentNotice { DRAW_DECLINED, REMATCH_DECLINED }
 
-/** An unfinished game against the AI that can be continued from the home screen. */
-data class ResumeInfo(val moveNumber: Int, val myTurn: Boolean, val myMillis: Long?)
-
 /**
- * Game state for every mode: vs AI, puzzles and network play.
+ * Game state for a game between two phones.
  *
  * Network flow: connect, exchange signed profiles with ephemeral ECDH keys, derive a
  * session secret, then send every game message encrypted and authenticated through
@@ -139,9 +109,6 @@ class GameViewModel : ViewModel() {
         val app = context.applicationContext
         appContext = app
         knownPeers = KnownPeers(app)
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { cc.skysparkle.matewave.openings.OpeningBook.load(app) }
-        }
     }
 
     private val _uiState = MutableStateFlow(GameUiState())
@@ -154,11 +121,6 @@ class GameViewModel : ViewModel() {
     private val _clockState = MutableStateFlow<ClockState?>(null)
     val clockState: StateFlow<ClockState?> = _clockState
 
-    private val _resumable = MutableStateFlow<ResumeInfo?>(null)
-
-    /** The game against the AI that is saved and can be continued, or null. */
-    val resumable: StateFlow<ResumeInfo?> = _resumable
-
     private var clock: GameClock? = null
     private var clockCollectorJob: Job? = null
     private var transport: ConnectionTransport? = null
@@ -168,10 +130,6 @@ class GameViewModel : ViewModel() {
 
     /** UCI of every move since the start, saved so a resumed game keeps its move list. */
     private val moveLog = mutableListOf<String>()
-
-    private var lastVsAiSettings: Triple<AiDifficulty, PieceColor, TimeControl>? = null
-    private var lastVsAiRandomColor = false
-    private var aiJob: Job? = null
 
     private var lastNetworkTimeControl: TimeControl? = null
     private var isNetworkHost: Boolean = false
@@ -192,132 +150,12 @@ class GameViewModel : ViewModel() {
     private var expectedOpponentUserId: String? = null
     private var currentPly: Int = 0
 
-    // Spectating: the host serves spectators, both players announce the game's tag.
-    private var spectators: SpectatorBroadcaster? = null
-    private var spectatorWatcher: Job? = null
-    private var spectatorCountJob: Job? = null
-    private var spectatingDecided = false
-    private var spectateTag: String = ""
-    private var spectatorPlayers: Pair<SpectatorPlayer, SpectatorPlayer>? = null
-    private var spectatorPlayersKey: String = ""
-    private var lastSentSpectatorCount = 0
-
-    init {
-        if (GameSaveStore.isLoaded()) {
-            GameSaveStore.load()?.let { saved -> restoreSaved(saved) }
-        } else {
-            // Not read yet: read it in the background instead of making the first screen wait.
-            val untouched = _uiState.value
-            viewModelScope.launch {
-                val saved = withContext(Dispatchers.IO) { GameSaveStore.load() } ?: return@launch
-                if (_uiState.value === untouched) restoreSaved(saved)
-            }
-        }
-    }
-
     // region History
 
     private fun resetHistory(start: Board) {
         fenHistory.clear()
         moveLog.clear()
         fenHistory.add(Notation.positionKey(start))
-    }
-
-    /**
-     * Rebuilds a saved game. The move list is replayed from the start when it was saved;
-     * otherwise, or if it does not lead to the saved position, the bare position is used.
-     */
-    private fun restoreSaved(saved: SavedGame): Boolean {
-        val savedBoard = runCatching { Board.fromFen(saved.fen) }.getOrNull() ?: return false
-        val difficulty = AiDifficulty.entries.find { it.name == saved.difficultyName } ?: AiDifficulty.MEDIUM
-        val myColor = if (saved.myColorWhite) PieceColor.WHITE else PieceColor.BLACK
-        val timeControl = TimeControl("", saved.initialSeconds, saved.incrementSeconds)
-
-        var start = Board.startPosition()
-        var board = start
-        val sans = ArrayList<String>()
-        val ucis = ArrayList<String>()
-        val keys = arrayListOf(Notation.positionKey(board))
-        var lastMove: Move? = null
-        var replayed = saved.movesUci.isNotBlank()
-        if (replayed) {
-            for (uci in saved.movesUci.trim().split(' ')) {
-                val move = Notation.fromUci(board, uci)
-                if (move == null) { replayed = false; break }
-                sans.add(Notation.toSan(board, move))
-                board = ChessEngine.applyMove(board, move)
-                ucis.add(move.toUci())
-                keys.add(Notation.positionKey(board))
-                lastMove = move
-            }
-            if (replayed && Notation.positionKey(board) != Notation.positionKey(savedBoard)) replayed = false
-        }
-        if (!replayed) {
-            start = savedBoard
-            board = savedBoard
-            sans.clear(); ucis.clear(); keys.clear()
-            keys.add(Notation.positionKey(board))
-            lastMove = null
-        }
-
-        cancelAi()
-        disposeClock()
-        fenHistory.clear(); fenHistory.addAll(keys)
-        moveLog.clear(); moveLog.addAll(ucis)
-        lastVsAiSettings = Triple(difficulty, myColor, timeControl)
-        _clockState.value = null
-        _uiState.value = GameUiState(
-            board = board,
-            startBoard = start,
-            moveSans = sans,
-            mode = GameMode.VS_AI,
-            myColor = myColor,
-            aiDifficulty = difficulty,
-            gameStarted = true,
-            lastMove = lastMove
-        )
-        setupClock(
-            timeControl,
-            startSide = board.sideToMove,
-            restoreWhiteMillis = saved.whiteMillis,
-            restoreBlackMillis = saved.blackMillis
-        )
-        clock?.stop()
-        _resumable.value = resumeInfoOf(_uiState.value)
-        return true
-    }
-
-    private fun resumeInfoOf(state: GameUiState): ResumeInfo {
-        val unlimited = lastVsAiSettings?.third?.initialSeconds == Int.MAX_VALUE
-        val millis = if (unlimited) null else (clock?.state?.value ?: _clockState.value)?.let {
-            if (state.myColor == PieceColor.WHITE) it.whiteMillis else it.blackMillis
-        }
-        return ResumeInfo(state.board.fullmoveNumber, state.board.sideToMove == state.myColor, millis)
-    }
-
-    private fun persistIfResumable() {
-        val state = _uiState.value
-        // The untouched initial state is no game: saving it would offer a game nobody started.
-        if (state.mode != GameMode.VS_AI || state.status != GameStatus.ONGOING || !state.gameStarted) return
-        val clockState = clock?.state?.value
-        GameSaveStore.save(
-            SavedGame(
-                fen = state.board.toFen(),
-                myColorWhite = state.myColor == PieceColor.WHITE,
-                difficultyName = state.aiDifficulty.name,
-                initialSeconds = lastVsAiSettings?.third?.initialSeconds ?: TimeControl.RAPID_10_0.initialSeconds,
-                incrementSeconds = lastVsAiSettings?.third?.incrementSeconds ?: 0,
-                whiteMillis = clockState?.whiteMillis ?: -1,
-                blackMillis = clockState?.blackMillis ?: -1,
-                movesUci = if (Notation.isStandardStart(state.startBoard)) moveLog.joinToString(" ") else ""
-            )
-        )
-        _resumable.value = resumeInfoOf(state)
-    }
-
-    private fun clearSavedGame() {
-        GameSaveStore.clear()
-        _resumable.value = null
     }
 
     // endregion
@@ -328,9 +166,8 @@ class GameViewModel : ViewModel() {
         val state = _uiState.value
         if (state.status != GameStatus.ONGOING) return
         if (state.pendingPromotion != null) return
-        if (state.mode == GameMode.PUZZLE && (!state.puzzleStarted || state.puzzleAutoMoving)) return
         if (state.board.sideToMove != state.myColor) return
-        if (state.mode == GameMode.VS_PLAYER_NETWORK && !canSendGameMessages()) return
+        if (!canSendGameMessages()) return
 
         val selected = state.selectedSquare
         if (selected == null) {
@@ -410,28 +247,14 @@ class GameViewModel : ViewModel() {
         if (status == GameStatus.ONGOING) clock?.onMoveMade(movedSide) else clock?.stop()
 
         val result = resultFor(status, newBoard, state.myColor)
-        when (state.mode) {
-            GameMode.VS_AI -> {
-                if (result != null) recordAiResult(state.aiDifficulty, result)
-                if (status == GameStatus.ONGOING) {
-                    persistIfResumable()
-                    triggerAiMoveIfNeeded()
-                } else {
-                    clearSavedGame()
-                }
-            }
-            GameMode.PUZZLE -> handlePuzzleMove(move, state, status)
-            GameMode.VS_PLAYER_NETWORK -> {
-                if (sendToNetwork) {
-                    val remaining = clock?.state?.value?.let {
-                        if (movedSide == PieceColor.WHITE) it.whiteMillis else it.blackMillis
-                    } ?: 0L
-                    currentPly += 1
-                    sendGameMessage(GameMessage.MoveMsg(move.toUci(), remaining, networkGameId, currentPly))
-                }
-                if (result != null) applyNetworkResultElo(result)
-            }
+        if (sendToNetwork) {
+            val remaining = clock?.state?.value?.let {
+                if (movedSide == PieceColor.WHITE) it.whiteMillis else it.blackMillis
+            } ?: 0L
+            currentPly += 1
+            sendGameMessage(GameMessage.MoveMsg(move.toUci(), remaining, networkGameId, currentPly))
         }
+        if (result != null) applyNetworkResultElo(result)
     }
 
     /** My score for a finished game (1 win, 0.5 draw, 0 loss), or null while it goes on. */
@@ -440,208 +263,6 @@ class GameViewModel : ViewModel() {
         GameStatus.STALEMATE, GameStatus.DRAW_50_MOVES, GameStatus.DRAW_REPETITION,
         GameStatus.DRAW_MATERIAL -> 0.5
         else -> null
-    }
-
-    private fun recordAiResult(difficulty: AiDifficulty, result: Double) {
-        Stats.recordResult(result)
-        ProfileStore.applyEloDelta(ProfileStore.aiNominalElo(difficulty), result)
-    }
-
-    // endregion
-
-    // region Against the AI
-
-    fun startVsAi(
-        difficulty: AiDifficulty,
-        myColor: PieceColor,
-        timeControl: TimeControl,
-        randomColor: Boolean = false
-    ) {
-        lastVsAiRandomColor = randomColor
-        cancelAi()
-        clearSavedGame()
-        val start = Board.startPosition()
-        resetHistory(start)
-        lastVsAiSettings = Triple(difficulty, myColor, timeControl)
-        _clockState.value = null
-        _uiState.value = GameUiState(
-            board = start,
-            startBoard = start,
-            mode = GameMode.VS_AI,
-            aiDifficulty = difficulty,
-            myColor = myColor,
-            gameStarted = true
-        )
-        setupClock(timeControl)
-        persistIfResumable()
-        if (myColor == PieceColor.BLACK) triggerAiMoveIfNeeded()
-    }
-
-    fun rematchVsAi() {
-        val settings = lastVsAiSettings ?: return
-        val color = if (lastVsAiRandomColor) {
-            listOf(PieceColor.WHITE, PieceColor.BLACK).random()
-        } else settings.second
-        startVsAi(settings.first, color, settings.third, randomColor = lastVsAiRandomColor)
-    }
-
-    /** Continues the saved game against the AI, reloading it if another mode was played meanwhile. */
-    fun resumeVsAi(): Boolean {
-        val current = _uiState.value
-        if (current.mode != GameMode.VS_AI || current.status != GameStatus.ONGOING) {
-            val saved = GameSaveStore.load() ?: return false
-            if (!restoreSaved(saved)) return false
-        }
-        val state = _uiState.value
-        clock?.start(state.board.sideToMove)
-        triggerAiMoveIfNeeded()
-        return true
-    }
-
-    private fun cancelAi() {
-        aiJob?.cancel()
-        aiJob = null
-    }
-
-    private fun triggerAiMoveIfNeeded() {
-        val state = _uiState.value
-        if (state.mode != GameMode.VS_AI || state.status != GameStatus.ONGOING) return
-        if (state.board.sideToMove == state.myColor) return
-        if (aiJob?.isActive == true) return
-        val boardAtStart = state.board
-        val history = fenHistory.toSet()
-        val aiColor = boardAtStart.sideToMove
-        val clockMillis = clock?.state?.value?.let {
-            if (aiColor == PieceColor.WHITE) it.whiteMillis else it.blackMillis
-        }
-        val incrementMillis = (lastVsAiSettings?.third?.incrementSeconds ?: 0) * 1000L
-        aiJob = viewModelScope.launch {
-            val move = withContext(Dispatchers.Default) {
-                // Stops thinking as soon as the game is left or the move is no longer wanted.
-                ChessAI.bestMove(
-                    boardAtStart, state.aiDifficulty, history, clockMillis, incrementMillis,
-                    isCancelled = { !isActive }
-                )
-            }
-            val now = _uiState.value
-            if (now.board !== boardAtStart || now.mode != GameMode.VS_AI || now.status != GameStatus.ONGOING) return@launch
-            if (move != null) makeMove(move)
-        }
-    }
-
-    // endregion
-
-    // region Puzzles
-
-    fun startPuzzle(puzzle: Puzzle) {
-        cancelAi()
-        disposeClock()
-        val board = runCatching { Board.fromFen(puzzle.fen) }.getOrNull() ?: return
-        resetHistory(board)
-        _clockState.value = null
-        _uiState.value = GameUiState(
-            board = board,
-            startBoard = board,
-            mode = GameMode.PUZZLE,
-            myColor = board.sideToMove,
-            puzzle = puzzle,
-            puzzleMoveIndex = 0,
-            puzzleStarted = true,
-            gameStarted = true
-        )
-    }
-
-    private fun handlePuzzleMove(move: Move, before: GameUiState, statusAfter: GameStatus) {
-        val state = _uiState.value
-        val puzzle = state.puzzle ?: return
-        val expected = puzzle.solutionUci.getOrNull(state.puzzleMoveIndex)
-        val playedUci = move.toUci()
-        val isLastMove = state.puzzleMoveIndex == puzzle.solutionUci.size - 1
-
-        val matches = (expected != null && (playedUci == expected || playedUci.dropLast(1) == expected)) ||
-            (isLastMove && statusAfter == GameStatus.CHECKMATE)
-        if (!matches) {
-            _uiState.value = state.copy(puzzleFailedAttempt = true, puzzleAutoMoving = true)
-            val puzzleId = puzzle.id
-            val index = state.puzzleMoveIndex
-            val boardAfterWrong = state.board
-            viewModelScope.launch {
-                delay(600)
-                val now = _uiState.value
-                if (now.mode != GameMode.PUZZLE || now.puzzle?.id != puzzleId ||
-                    now.puzzleMoveIndex != index || now.board !== boardAfterWrong
-                ) return@launch
-                fenHistory.removeLastOrNull()
-                moveLog.removeLastOrNull()
-                _uiState.value = now.copy(
-                    board = before.board,
-                    moveSans = before.moveSans,
-                    lastMove = before.lastMove,
-                    status = GameStatus.ONGOING,
-                    puzzleAutoMoving = false
-                )
-            }
-            return
-        }
-        val nextIndex = state.puzzleMoveIndex + 1
-        if (nextIndex >= puzzle.solutionUci.size) {
-            Stats.markPuzzleSolved(puzzle.id)
-            _uiState.value = _uiState.value.copy(
-                puzzleSolved = true,
-                puzzleFailedAttempt = false,
-                puzzleHintFrom = null
-            )
-            return
-        }
-
-        val replyMove = Notation.fromUci(_uiState.value.board, puzzle.solutionUci[nextIndex])
-        _uiState.value = _uiState.value.copy(
-            puzzleMoveIndex = nextIndex + 1,
-            puzzleFailedAttempt = false,
-            puzzleAutoMoving = replyMove != null,
-            puzzleHintFrom = null
-        )
-        if (replyMove != null) {
-            val puzzleId = puzzle.id
-            val expectedIndex = nextIndex + 1
-            val boardBeforeReply = _uiState.value.board
-            viewModelScope.launch {
-                delay(500)
-                val now = _uiState.value
-                if (now.mode != GameMode.PUZZLE || now.puzzle?.id != puzzleId ||
-                    now.puzzleMoveIndex != expectedIndex || now.board !== boardBeforeReply
-                ) return@launch
-                val wasCapture = now.board.squares[replyMove.to] != null || replyMove.isEnPassant
-                val san = Notation.toSan(now.board, replyMove)
-                val newBoard = ChessEngine.applyMove(now.board, replyMove)
-                fenHistory.add(Notation.positionKey(newBoard))
-                moveLog.add(replyMove.toUci())
-                if (wasCapture) SoundManager.playCapture() else SoundManager.playMove()
-                if (wasCapture) Haptics.capture() else Haptics.move()
-                _uiState.value = now.copy(
-                    board = newBoard,
-                    moveSans = now.moveSans + san,
-                    lastMove = replyMove,
-                    puzzleAutoMoving = false
-                )
-            }
-        }
-    }
-
-    fun showPuzzleHint() {
-        val state = _uiState.value
-        if (state.mode != GameMode.PUZZLE || !state.puzzleStarted || state.puzzleAutoMoving) return
-        if (state.puzzleSolved) return
-        val puzzle = state.puzzle ?: return
-        val expected = puzzle.solutionUci.getOrNull(state.puzzleMoveIndex) ?: return
-        val from = runCatching { Move.fromUci(expected).from }.getOrNull() ?: return
-        _uiState.value = state.copy(puzzleHintFrom = from)
-    }
-
-    fun revealPuzzleSolution() {
-        val state = _uiState.value
-        if (state.mode != GameMode.PUZZLE) return
-        _uiState.value = state.copy(puzzleSolutionRevealed = true)
     }
 
     // endregion
@@ -719,10 +340,6 @@ class GameViewModel : ViewModel() {
         pendingLeave = null
         handshakeTimeoutJob?.cancel()
         handshakeTimeoutJob = null
-        stopSpectating()
-        cancelAi()
-        // A paused game against the AI stays saved and can be continued later.
-        persistIfResumable()
         disposeClock()
         val start = Board.startPosition()
         resetHistory(start)
@@ -760,8 +377,6 @@ class GameViewModel : ViewModel() {
 
         heartbeat?.stop()
         heartbeat = cc.skysparkle.matewave.network.Heartbeat(viewModelScope, transport).also { it.start() }
-
-        spectatorWatcher = viewModelScope.launch { _uiState.collect { onStateForSpectators(it) } }
 
         var profileSent = false
         var connectedOnce = false
@@ -1011,10 +626,6 @@ class GameViewModel : ViewModel() {
                 )
             }
             is GameMessage.PingMsg -> Unit
-            is GameMessage.SpectatorCountMsg -> {
-                if (isNetworkHost) return
-                _uiState.value = _uiState.value.copy(spectatorCount = msg.count.coerceIn(0, MAX_SPECTATORS))
-            }
             is GameMessage.TimeoutMsg -> {
                 if (!belongsToCurrentGame(msg.gameId)) return
                 val state = _uiState.value
@@ -1166,9 +777,6 @@ class GameViewModel : ViewModel() {
     }
 
     private fun endNetworkSession() {
-        val state = _uiState.value
-        // The players lost each other: spectators see the game end as interrupted.
-        stopSpectating(if (state.status == GameStatus.ONGOING) SpectatorResults.interrupted else null)
         opponentFlagJob?.cancel()
         opponentFlagJob = null
         clock?.stop()
@@ -1180,21 +788,12 @@ class GameViewModel : ViewModel() {
     }
 
     /**
-     * Leaves the game screen. A network game is left for good (a loss if it was still going);
-     * a game against the AI is only paused and saved.
+     * Leaves the game screen. The game is left for good (a loss if it was still going).
      */
     fun leaveNetworkGame() {
         val state = _uiState.value
 
-        if (state.mode != GameMode.VS_PLAYER_NETWORK) {
-            cancelAi()
-            clock?.stop()
-            persistIfResumable()
-            return
-        }
-
         val leftMidGame = state.status == GameStatus.ONGOING && state.handshake == HandshakeState.PLAYING
-        stopSpectating(if (leftMidGame) SpectatorResults.leftBy(state.myColor) else null)
         if (leftMidGame) {
             applyNetworkResultElo(0.0)
         }
@@ -1276,8 +875,7 @@ class GameViewModel : ViewModel() {
             handshake = state.handshake,
             activeTransport = state.activeTransport,
             opponentUnverified = state.opponentUnverified,
-            chatMessages = state.chatMessages,
-            spectatorCount = state.spectatorCount
+            chatMessages = state.chatMessages
         )
         setupClock(timeControl)
     }
@@ -1320,18 +918,8 @@ class GameViewModel : ViewModel() {
         if (state.status != GameStatus.ONGOING) return
         clock?.stop()
         _uiState.value = state.copy(status = GameStatus.RESIGNATION, resignedSide = state.myColor)
-        when (state.mode) {
-            GameMode.VS_PLAYER_NETWORK -> {
-                sendGameMessage(GameMessage.ResignMsg(state.myColor == PieceColor.WHITE, networkGameId))
-                applyNetworkResultElo(0.0)
-            }
-            GameMode.VS_AI -> {
-                cancelAi()
-                recordAiResult(state.aiDifficulty, 0.0)
-                clearSavedGame()
-            }
-            GameMode.PUZZLE -> Unit
-        }
+        sendGameMessage(GameMessage.ResignMsg(state.myColor == PieceColor.WHITE, networkGameId))
+        applyNetworkResultElo(0.0)
     }
 
     fun offerDraw() {
@@ -1394,122 +982,6 @@ class GameViewModel : ViewModel() {
 
     // endregion
 
-    // region Spectators
-
-    /**
-     * Once a LAN game is under way, the host opens its spectator socket and both players announce
-     * the game's tag; players who chose not to be visible on the network are not watchable.
-     */
-    private fun onStateForSpectators(state: GameUiState) {
-        if (state.mode != GameMode.VS_PLAYER_NETWORK) return
-        spectators?.update(spectatorSnapshot(state))
-        if (spectatingDecided) return
-        val live = state.handshake == HandshakeState.PLAYING &&
-            state.connectionState == ConnectionState.CONNECTED &&
-            state.activeTransport == TransportType.LAN
-        if (!live) return
-        val ctx = appContext ?: return
-        spectatingDecided = true
-        if (!cc.skysparkle.matewave.presence.PresenceSettings(ctx).announceEnabled) return
-        spectateTag = SpectatorAdvert.tagOf(networkGameId)
-        if (spectateTag.isEmpty()) return
-        if (isNetworkHost) startSpectatorHub(ctx) else advertiseGame(ctx, SpectatorAdvert.State(spectateTag, 0))
-    }
-
-    private fun startSpectatorHub(ctx: android.content.Context) {
-        val generation = sessionGeneration
-        val hub = SpectatorHub(log = { NetworkLog.log("SPECTATE", it) })
-        viewModelScope.launch {
-            var serving = false
-            try {
-                // Spectators come over Wi-Fi; other interfaces (mobile data) are not listened on.
-                val port = withContext(Dispatchers.IO) {
-                    runCatching { hub.start(cc.skysparkle.matewave.share.LocalNetwork.wifiInet4()) }.getOrNull()
-                }
-                if (port == null) NetworkLog.log("SPECTATE", "Could not open the spectator port")
-                // The game may have ended while the port was opening.
-                if (port == null || generation != sessionGeneration || !spectatingDecided || spectateTag.isEmpty()) return@launch
-                val broadcaster = SpectatorBroadcaster(hub)
-                broadcaster.update(spectatorSnapshot(_uiState.value))
-                spectators = broadcaster
-                serving = true
-                spectatorCountJob = viewModelScope.launch { hub.count.collect { onSpectatorCount(it) } }
-                advertiseGame(ctx, SpectatorAdvert.State(spectateTag, port))
-                NetworkLog.log("SPECTATE", "Spectators can join on port $port")
-            } finally {
-                if (!serving) hub.close()
-            }
-        }
-    }
-
-    private fun onSpectatorCount(count: Int) {
-        if (_uiState.value.spectatorCount != count) {
-            _uiState.value = _uiState.value.copy(spectatorCount = count)
-        }
-        if (count != lastSentSpectatorCount && canSendGameMessages() &&
-            sendGameMessage(GameMessage.SpectatorCountMsg(count, networkGameId))
-        ) {
-            lastSentSpectatorCount = count
-        }
-    }
-
-    private fun advertiseGame(ctx: android.content.Context, state: SpectatorAdvert.State) {
-        if (SpectatorAdvert.update(state)) cc.skysparkle.matewave.network.Transports.lan(ctx).republishProfile()
-    }
-
-    /** Ends spectating for this session; [final] tells spectators how a game cut short ended. */
-    private fun stopSpectating(final: SpectatorResult? = null) {
-        spectatorWatcher?.cancel()
-        spectatorWatcher = null
-        spectatorCountJob?.cancel()
-        spectatorCountJob = null
-        spectators?.let { broadcaster ->
-            val last = final?.let { spectatorSnapshot(_uiState.value).copy(result = it) }
-            broadcaster.close(last)
-        }
-        spectators = null
-        spectatingDecided = false
-        spectateTag = ""
-        spectatorPlayers = null
-        spectatorPlayersKey = ""
-        lastSentSpectatorCount = 0
-        appContext?.let { ctx ->
-            if (SpectatorAdvert.clear()) cc.skysparkle.matewave.network.Transports.lan(ctx).republishProfile()
-        }
-        if (_uiState.value.spectatorCount != 0) {
-            _uiState.value = _uiState.value.copy(spectatorCount = 0)
-        }
-    }
-
-    private fun spectatorSnapshot(state: GameUiState): SpectatorSnapshot {
-        val opponent = state.opponentProfile
-        val key = networkGameId + "|" + (opponent?.userId ?: "")
-        val players = spectatorPlayers?.takeIf { spectatorPlayersKey == key } ?: run {
-            val me = ProfileStore.get()
-            val mine = SpectatorPlayer(me.userId, me.name, me.elo)
-            val theirs = SpectatorPlayer(opponent?.userId ?: "", opponent?.name ?: "", opponent?.elo ?: 0)
-            (if (state.myColor == PieceColor.WHITE) mine to theirs else theirs to mine).also {
-                spectatorPlayers = it
-                spectatorPlayersKey = key
-            }
-        }
-        val timeControl = lastNetworkTimeControl
-        return SpectatorSnapshot(
-            gameId = networkGameId,
-            white = players.first,
-            black = players.second,
-            movesUci = moveLog.toList(),
-            initialSeconds = timeControl?.initialSeconds ?: 0,
-            incrementSeconds = timeControl?.incrementSeconds ?: 0,
-            clock = clock?.state?.value?.let { SpectatorClock(it.whiteMillis, it.blackMillis, it.running) },
-            result = SpectatorResults.of(
-                state.status, state.board.sideToMove, state.timedOutSide, state.resignedSide, state.opponentLeftMidGame
-            )
-        )
-    }
-
-    // endregion
-
     // region Clock
 
     private fun disposeClock() {
@@ -1542,59 +1014,34 @@ class GameViewModel : ViewModel() {
     private fun onClockTick(cs: ClockState) {
         _clockState.value = cs
         val current = _uiState.value
-        // Spectators get the clock as before, when it was part of the game state.
-        if (spectatorWatcher?.isActive == true) onStateForSpectators(current)
         val flag = cs.flagged
         if (flag == null || current.status != GameStatus.ONGOING) return
-        when (current.mode) {
-            GameMode.VS_PLAYER_NETWORK -> {
-                if (flag == current.myColor) {
+        if (flag == current.myColor) {
+            declareNetworkTimeout(flag, sendClaim = true)
+        } else if (opponentFlagJob?.isActive != true) {
+            // The opponent's move may still be on its way: wait a moment before claiming.
+            val plyAtFlag = currentPly
+            opponentFlagJob = viewModelScope.launch {
+                delay(OPPONENT_FLAG_GRACE_MS)
+                val st = _uiState.value
+                if (st.status == GameStatus.ONGOING &&
+                    currentPly == plyAtFlag &&
+                    clock?.state?.value?.flagged == flag
+                ) {
                     declareNetworkTimeout(flag, sendClaim = true)
-                } else if (opponentFlagJob?.isActive != true) {
-                    // The opponent's move may still be on its way: wait a moment before claiming.
-                    val plyAtFlag = currentPly
-                    opponentFlagJob = viewModelScope.launch {
-                        delay(OPPONENT_FLAG_GRACE_MS)
-                        val st = _uiState.value
-                        if (st.status == GameStatus.ONGOING &&
-                            currentPly == plyAtFlag &&
-                            clock?.state?.value?.flagged == flag
-                        ) {
-                            declareNetworkTimeout(flag, sendClaim = true)
-                        }
-                    }
                 }
             }
-            GameMode.VS_AI -> {
-                cancelAi()
-                val draw = !ChessEngine.canMate(current.board, flag.opposite())
-                val result = when {
-                    draw -> 0.5
-                    flag == current.myColor -> 0.0
-                    else -> 1.0
-                }
-                recordAiResult(current.aiDifficulty, result)
-                clearSavedGame()
-                _uiState.value = current.copy(
-                    status = if (draw) GameStatus.TIMEOUT_DRAW else GameStatus.TIMEOUT,
-                    timedOutSide = flag
-                )
-            }
-            GameMode.PUZZLE -> Unit
         }
     }
 
     // endregion
 
     override fun onCleared() {
-        aiJob?.cancel()
         handshakeTimeoutJob?.cancel()
         opponentFlagJob?.cancel()
         pendingLeave?.first?.cancel()
         pendingLeave?.second?.disconnect()
         pendingLeave = null
-        stopSpectating()
-        persistIfResumable()
         clock?.stop()
 
         ephemeralKeys = null

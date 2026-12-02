@@ -32,11 +32,7 @@ data class LanPeer(
     /** When the announcement was signed, in epoch seconds; 0 if the peer sent none. */
     val signedAtSeconds: Long = 0,
     /** Raw NSD service name, used to remove the peer when the service is lost. */
-    val serviceName: String = "",
-    /** Tag of the LAN game the peer plays, empty when not in one. */
-    val gameTag: String = "",
-    /** Spectator port when the peer hosts a watchable game, otherwise 0. */
-    val spectatePort: Int = 0
+    val serviceName: String = ""
 ) {
     val id: String get() = "$host:$port"
 }
@@ -241,7 +237,6 @@ class LanTransport(
                 cc.skysparkle.matewave.security.DeviceKeys.sign(
                     context, presencePayload(profile.userId, shownName, profile.elo, signedAt)
                 )?.let { setAttribute("sig", it) }
-                cc.skysparkle.matewave.spectate.SpectatorAdvert.attributes().forEach { (key, value) -> setAttribute(key, value) }
             }
         }
         val listener = object : NsdManager.RegistrationListener {
@@ -379,7 +374,6 @@ class LanTransport(
         fun attr(key: String): String = runCatching {
             info.attributes[key]?.toString(Charsets.UTF_8) ?: ""
         }.getOrDefault("")
-        val game = cc.skysparkle.matewave.spectate.SpectatorAdvert.parse(::attr)
         return LanPeer(
             name = displayNameOf(info.serviceName),
             host = host,
@@ -391,9 +385,7 @@ class LanTransport(
             fingerprint = attr("fp").ifEmpty { fingerprintFromServiceName(info.serviceName ?: "") ?: "" },
             signature = attr("sig"),
             signedAtSeconds = attr("ts").toLongOrNull() ?: 0,
-            serviceName = info.serviceName ?: "",
-            gameTag = game.gameTag,
-            spectatePort = game.spectatePort
+            serviceName = info.serviceName ?: ""
         )
     }
 

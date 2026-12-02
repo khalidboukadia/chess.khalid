@@ -20,9 +20,7 @@ data class DiscoveredPeer(
     val fingerprint: String,
 
     val address: String,
-    val host: String = "",
-    val gameTag: String = "",
-    val spectatePort: Int = 0
+    val host: String = ""
 )
 
 /**
@@ -169,9 +167,7 @@ class LocalPresence(
                 elo = peer.elo,
                 fingerprint = peer.fingerprint,
                 address = peer.id,
-                host = peer.host,
-                gameTag = peer.gameTag,
-                spectatePort = peer.spectatePort
+                host = peer.host
             )
         }
         _peers.value = result
