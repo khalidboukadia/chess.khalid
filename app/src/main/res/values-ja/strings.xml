@@ -10,6 +10,8 @@
     <string name="mode_ai_subtitle">難易度を選択</string>
     <string name="mode_online_title">友達と対戦</string>
     <string name="mode_online_subtitle">近くでBluetoothまたはWi-Fiで</string>
+    <string name="mode_local_title">1台で対戦</string>
+    <string name="mode_local_subtitle">このスマホで交互に指す</string>
     <string name="puzzles_title">チェスパズル</string>
     <string name="stats_dialog_title">成績</string>
     <string name="stats_dialog_summary">%1$d勝 · %2$d%% · 連勝: %3$d</string>

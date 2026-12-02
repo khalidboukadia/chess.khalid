@@ -12,6 +12,8 @@
     <string name="mode_ai_subtitle">Выберите сложность</string>
     <string name="mode_online_title">С другом</string>
     <string name="mode_online_subtitle">По Bluetooth или Wi-Fi рядом</string>
+    <string name="mode_local_title">Один телефон</string>
+    <string name="mode_local_subtitle">По очереди на этом телефоне</string>
 
     <string name="puzzles_title">Шахматные задачи</string>
     <string name="stats_dialog_title">Статистика</string>

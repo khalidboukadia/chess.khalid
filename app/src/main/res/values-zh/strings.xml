@@ -10,6 +10,8 @@
     <string name="mode_ai_subtitle">选择难度</string>
     <string name="mode_online_title">好友对战</string>
     <string name="mode_online_subtitle">通过蓝牙或附近的 Wi-Fi</string>
+    <string name="mode_local_title">单机双人</string>
+    <string name="mode_local_subtitle">在同一部手机上轮流下棋</string>
     <string name="puzzles_title">国际象棋谜题</string>
     <string name="stats_dialog_title">统计</string>
     <string name="stats_dialog_summary">%1$d 胜 · %2$d%% · 连胜：%3$d</string>

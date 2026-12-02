@@ -10,6 +10,8 @@
     <string name="mode_ai_subtitle">Schwierigkeit wählen</string>
     <string name="mode_online_title">Mit einem Freund</string>
     <string name="mode_online_subtitle">Per Bluetooth oder WLAN in der Nähe</string>
+    <string name="mode_local_title">Ein Handy</string>
+    <string name="mode_local_subtitle">Abwechselnd auf diesem Handy spielen</string>
     <string name="puzzles_title">Schachaufgaben</string>
     <string name="stats_dialog_title">Statistik</string>
     <string name="stats_dialog_summary">%1$d Siege · %2$d%% · Serie: %3$d</string>

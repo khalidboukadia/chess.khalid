@@ -1,0 +1,25 @@
+:root { color-scheme: dark; --bg: #121413; --panel: #1c1f1d; --ink: #eef1ee; --muted: #9aa39d; --accent: #b6f23a; --on-accent: #10140a; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); font: 16px/1.4 system-ui, sans-serif; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+#app { height: 100%; display: flex; flex-direction: column; padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom); }
+#top { padding: 14px 4px 10px; text-align: center; min-height: 72px; }
+#turn { font-size: 1.15rem; font-weight: 650; }
+#status { min-height: 1.5em; color: var(--muted); font-size: .95rem; }
+#status.alert { color: var(--accent); font-weight: 650; }
+/* The board is a square that takes the largest size the screen allows. */
+#board-box { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+#board-box { container-type: size; }
+#board { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+#controls { display: flex; gap: 10px; padding: 14px 0 18px; justify-content: center; }
+#controls button { flex: 1; max-width: 160px; min-height: 48px; border: 0; border-radius: 24px; background: var(--panel); color: var(--ink); font: inherit; font-weight: 600; }
+#controls button:active { filter: brightness(1.25); }
+#controls button:disabled { opacity: .4; }
+#restart { background: var(--accent) !important; color: var(--on-accent) !important; }
+#promo { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); z-index: 10; }
+#promo[hidden], #controls button[hidden] { display: none; }
+#promo-card { background: var(--panel); border-radius: 20px; padding: 18px; width: min(92vw, 380px); }
+#promo-title { text-align: center; font-weight: 650; margin-bottom: 12px; }
+#promo-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+#promo-choices button { aspect-ratio: 1; border: 0; border-radius: 14px; background: #3a3f3b; padding: 4px; }
+#promo-choices piece { position: static; display: block; width: 100%; height: auto; aspect-ratio: 1; background-size: cover; pointer-events: none; }
+#promo-choices button:active { filter: brightness(1.3); }

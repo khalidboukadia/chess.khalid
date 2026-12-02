@@ -20,6 +20,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # The one-phone board (Chessground + chess.js): bundle it into the app's assets and test it
+      # in a real browser before the app is built.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build and test the one-phone board
+        working-directory: localboard-web
+        run: |
+          npm install --no-audit --no-fund
+          npx playwright install --with-deps chromium
+          npm run build
+          npm test
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

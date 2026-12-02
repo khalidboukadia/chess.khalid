@@ -182,10 +182,15 @@ private fun AppNavHost() {
                 },
                 onStudyClick = { navController.navigate("openingStudy") },
                 onVsPlayerClick = { navController.navigate("connectionNearby") },
+                onLocalClick = { navController.navigate("localGame") },
                 onSettingsClick = { navController.navigate("settings") },
                 onAccountClick = { navController.navigate("account") },
                 onFriendsClick = { navController.navigate("friends") }
             )
+        }
+
+        composable("localGame") {
+            cc.skysparkle.matewave.ui.screens.LocalGameScreen(onBack = { navController.popBackStack() })
         }
 
         composable("settings") {

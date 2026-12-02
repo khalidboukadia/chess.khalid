@@ -86,6 +86,7 @@ fun MainMenuScreen(
     onPuzzlesClick: () -> Unit,
     onStudyClick: () -> Unit,
     onVsPlayerClick: () -> Unit,
+    onLocalClick: () -> Unit,
     onSettingsClick: () -> Unit,
     onAccountClick: () -> Unit,
     onFriendsClick: () -> Unit
@@ -177,6 +178,14 @@ fun MainMenuScreen(
                         }
                     }
                 }
+
+                SmallModeCard(
+                    iconRes = R.drawable.ic_versus,
+                    title = stringResource(R.string.mode_local_title),
+                    subtitle = stringResource(R.string.mode_local_subtitle),
+                    modifier = Modifier.fillMaxWidth().height(108.dp),
+                    onClick = onLocalClick
+                )
 
                 SectionCaption(stringResource(R.string.home_today))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

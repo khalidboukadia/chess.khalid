@@ -112,6 +112,14 @@ private val ASSETS = listOf(
         "https://rhosgfx.itch.io/vector-chess-pieces", R.string.licenses_note_pieces
     ),
     LicenseEntry(
+        "Chessground (one-phone board)", "Lichess contributors", "10.5.0", "GPL-3.0-or-later",
+        "https://github.com/lichess-org/chessground"
+    ),
+    LicenseEntry(
+        "chess.js (one-phone rules)", "Jeff Hlywa", "1.4.0", "BSD 2-Clause",
+        "https://github.com/jhlywa/chess.js"
+    ),
+    LicenseEntry(
         "cburnett chess pieces", "Colin M.L. Burnett", null, "GPL / CC BY-SA",
         "https://github.com/lichess-org/lila/tree/master/public/piece/cburnett", R.string.licenses_note_pieces_cburnett
     ),

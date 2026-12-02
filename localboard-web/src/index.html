@@ -1,0 +1,35 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <title>Pass and play</title>
+    <link rel="stylesheet" href="board.css" />
+  </head>
+  <body>
+    <main id="app">
+      <header id="top">
+        <div id="turn"></div>
+        <div id="status"></div>
+      </header>
+      <div id="board-box"><div id="board" class="chessground"></div></div>
+      <footer id="controls">
+        <button id="undo" type="button"></button>
+        <button id="restart" type="button"></button>
+        <button id="home" type="button" hidden></button>
+      </footer>
+    </main>
+    <div id="promo" hidden>
+      <div id="promo-card">
+        <div id="promo-title"></div>
+        <div id="promo-choices" class="cg-wrap">
+          <button type="button" data-piece="q"><piece class="queen white"></piece></button>
+          <button type="button" data-piece="r"><piece class="rook white"></piece></button>
+          <button type="button" data-piece="b"><piece class="bishop white"></piece></button>
+          <button type="button" data-piece="n"><piece class="knight white"></piece></button>
+        </div>
+      </div>
+    </div>
+    <script src="board.js"></script>
+  </body>
+</html>
