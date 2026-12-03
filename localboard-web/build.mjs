@@ -19,15 +19,18 @@ writeFileSync(
 
 mkdirSync(out, { recursive: true });
 
-await build({
+// Everything goes into ONE html file (script and styles inline): the app hands it to the WebView
+// as a string, so nothing depends on the WebView being able to read sub-files.
+const bundle = await build({
   entryPoints: [resolve(here, 'src/main.js')],
   bundle: true,
   minify: true,
+  write: false,
   format: 'iife',
-  target: ['chrome80'],
-  outfile: resolve(out, 'board.js'),
+  target: ['chrome67'],
   legalComments: 'none',
 });
+const js = bundle.outputFiles[0].text;
 
 // Table-top chess: the black pieces face the black player, so Chessground's own black piece
 // images are turned half a turn (the pieces themselves stay Chessground's movable elements).
@@ -52,6 +55,8 @@ const css = ['chessground.base.css', 'chessground.brown.css', 'chessground.cburn
   .map((c, i) => (i === 2 ? turnBlackPieces(c) : c))
   .concat(readFileSync(resolve(here, 'src/style.css'), 'utf8'))
   .join('\n');
-writeFileSync(resolve(out, 'board.css'), css);
-cpSync(resolve(here, 'src/index.html'), resolve(out, 'index.html'));
-console.log('Built', out);
+const html = readFileSync(resolve(here, 'src/index.html'), 'utf8')
+  .replace('<link rel="stylesheet" href="board.css" />', () => `<style>\n${css}\n</style>`)
+  .replace('<script src="board.js"></script>', () => `<script>\n${js.replace(/<\/script/gi, '<\\/script')}\n</script>`);
+if (html.includes('board.js') || html.includes('board.css')) throw new Error('page still refers to separate files');
+writeFileSync(resolve(out, 'index.html'), html);

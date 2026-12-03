@@ -51,6 +51,8 @@ function sync() {
     movable: { color: over ? undefined : turn, dests: over ? new Map() : legalDests() },
   });
   renderStatus();
+{ const boot = $('boot'); if (boot) boot.remove(); }
+window.__ready = true;
 }
 
 function renderStatus() {
@@ -173,3 +175,6 @@ requestAnimationFrame(fitBoard);
 // Handles used by the automated tests (and handy for debugging); the game does not need them.
 window.__app = { cg, chess, loadFen(fen) { chess.load(fen); sync(); } };
 renderStatus();
+
+{ const boot = $("boot"); if (boot) boot.remove(); }
+window.__ready = true;
