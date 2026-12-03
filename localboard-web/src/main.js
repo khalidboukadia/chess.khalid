@@ -1,5 +1,5 @@
-import { Chessground } from '@lichess-org/chessground';
-import { Chess } from 'chess.js';
+import { Chessground } from '../vendor/chessground/src/chessground.ts';
+import { Chess } from '../vendor/chess.js/src/chess.ts';
 
 // Two players share one phone. chess.js decides what is legal and when the game ends;
 // Chessground (one instance for the whole game) draws the board and animates the pieces.
