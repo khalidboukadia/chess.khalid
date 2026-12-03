@@ -37,6 +37,15 @@
         </div>
       </div>
     </div>
+    <script>
+      // If anything fails (old WebView, script error) say so on screen instead of showing nothing.
+      window.__fail = function (msg) {
+        var d = document.getElementById('fail');
+        if (!d) { d = document.createElement('pre'); d.id = 'fail'; d.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99;margin:0;padding:16px;background:#400;color:#fff;font:13px monospace;white-space:pre-wrap'; document.body.appendChild(d); }
+        d.textContent += msg + '\n' + navigator.userAgent + '\n';
+      };
+      window.addEventListener('error', function (e) { window.__fail('Error: ' + e.message + ' @' + (e.filename || '') + ':' + e.lineno); }, true);
+    </script>
     <script src="board.js"></script>
   </body>
 </html>

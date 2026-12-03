@@ -14,18 +14,18 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink); 
 .buttons { display: flex; gap: 8px; }
 /* The board is a square that takes the largest size the screen allows. */
 #board-box { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
-#board-box { container-type: size; }
-#board { width: min(100cqw, 100cqh); height: min(100cqw, 100cqh); }
+/* Sized by main.js (fitBoard) so it also works on old WebViews; this is only the fallback. */
+#board { width: 90vmin; height: 90vmin; }
 .buttons button { min-width: 72px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 22px; background: var(--panel); color: var(--ink); font: inherit; font-size: .92rem; font-weight: 600; }
 .buttons button:active { filter: brightness(1.25); }
 .buttons button:disabled { opacity: .4; }
 .buttons .restart { background: var(--accent); color: var(--on-accent); }
-#promo { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); z-index: 10; }
+#promo { position: fixed; top: 0; right: 0; bottom: 0; left: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); z-index: 10; }
 #promo[hidden], .buttons button[hidden] { display: none; }
 #promo-card.black { transform: rotate(180deg); }
 #promo-card { background: var(--panel); border-radius: 20px; padding: 18px; width: min(92vw, 380px); }
 #promo-title { text-align: center; font-weight: 650; margin-bottom: 12px; }
 #promo-choices { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-#promo-choices button { aspect-ratio: 1; border: 0; border-radius: 14px; background: #3a3f3b; padding: 4px; }
-#promo-choices piece { position: static; display: block; width: 100%; height: auto; aspect-ratio: 1; background-size: cover; pointer-events: none; }
+#promo-choices button { height: 76px; border: 0; border-radius: 14px; background: #3a3f3b; padding: 4px; }
+#promo-choices piece { position: static; display: block; width: 100%; height: 100%; background-size: cover; pointer-events: none; }
 #promo-choices button:active { filter: brightness(1.3); }
