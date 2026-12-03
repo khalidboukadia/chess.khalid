@@ -154,9 +154,12 @@ if (window.Android && typeof window.Android.exit === 'function') {
   $('home').onclick = () => window.Android.exit();
 }
 // The board is the biggest square that fits the space between the two bars.
+let fitted = 0;
 function fitBoard() {
   const box = $('board-box');
   const side = Math.max(120, Math.floor(Math.min(box.clientWidth, box.clientHeight)));
+  if (side === fitted) return; // same size: leave the board alone
+  fitted = side;
   const el = $('board');
   el.style.width = side + 'px';
   el.style.height = side + 'px';
@@ -165,7 +168,7 @@ function fitBoard() {
 window.addEventListener('resize', fitBoard);
 window.addEventListener('orientationchange', fitBoard);
 fitBoard();
-setTimeout(fitBoard, 150);
+requestAnimationFrame(fitBoard);
 
 // Handles used by the automated tests (and handy for debugging); the game does not need them.
 window.__app = { cg, chess, loadFen(fen) { chess.load(fen); sync(); } };
