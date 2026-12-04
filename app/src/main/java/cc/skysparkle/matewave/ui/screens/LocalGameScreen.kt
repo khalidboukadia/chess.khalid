@@ -13,7 +13,18 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
@@ -23,6 +34,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.viewinterop.AndroidView
 
 private val PageBackground = Color(0xFF121413)
+/** Shown in the menu and above the board so it is clear which build is installed. */
+const val BUILD_LABEL = "build 2026-12-04 c"
 private const val LOCAL_BOARD_ASSET = "localboard/index.html"
 private const val LOCAL_BOARD_BASE = "https://appassets.androidplatform.net/"
 
@@ -36,12 +49,29 @@ fun LocalGameScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val currentOnBack = rememberUpdatedState(onBack)
 
-    AndroidView(
+    Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PageBackground)
             .statusBarsPadding()
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+    ) {
+    // Native strip (not part of the web page): always shows a way back to the menu.
+    Row(
+        modifier = Modifier.fillMaxWidth().height(44.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            "←  Menu",
+            color = Color.White,
+            fontSize = 16.sp,
+            modifier = Modifier.clickable(onClick = onBack).padding(horizontal = 12.dp, vertical = 10.dp)
+        )
+        Text(BUILD_LABEL, color = Color(0xFF9AA39D), fontSize = 12.sp)
+    }
+    AndroidView(
+        modifier = Modifier.weight(1f).fillMaxWidth(),
         factory = { context ->
             WebView(context).apply {
                 setBackgroundColor(0xFF121413.toInt())
@@ -112,4 +142,5 @@ fun LocalGameScreen(onBack: () -> Unit) {
             webView.destroy()
         }
     )
+    }
 }

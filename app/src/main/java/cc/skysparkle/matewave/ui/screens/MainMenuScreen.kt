@@ -89,6 +89,7 @@ fun MainMenuScreen(onPlay: () -> Unit, onLicenses: () -> Unit) {
                     .clickable(onClick = onLicenses)
                     .padding(horizontal = 16.dp, vertical = 10.dp)
             )
+            Text(BUILD_LABEL, color = ink.copy(alpha = 0.35f), style = MaterialTheme.typography.labelSmall)
         }
     }
 }
