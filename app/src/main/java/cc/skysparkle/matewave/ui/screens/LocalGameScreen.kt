@@ -43,12 +43,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
-import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
 
 private val PageBackground = Color(0xFF121413)
 /** Shown in the menu and above the board so it is clear which build is installed. */
-const val BUILD_LABEL = "build 2026-12-06 b"
+const val BUILD_LABEL = "build 2026-12-06 c"
 private const val ASSET_DOMAIN = "appassets.androidplatform.net"
 private const val LOCAL_BOARD_URL = "https://$ASSET_DOMAIN/assets/localboard/index.html"
 
@@ -221,15 +219,13 @@ fun LocalGameScreen(onBack: () -> Unit) {
                 // Probe 1: did the page's script run to the end (window.__ready)?
                 // Probe 2: did the WebView compositor ever produce a frame of the page?
                 val handler = Handler(Looper.getMainLooper())
-                if (WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) {
-                    WebViewCompat.postVisualStateCallback(this, 1L, object : WebViewCompat.VisualStateCallback() {
-                        override fun onVisualStateFlushed(requestId: Long) {
-                            framePainted = true
-                        }
-                    })
-                } else {
-                    note("visual state callback not supported on this WebView")
-                }
+                // Framework visual-state probe (API 23+; minSdk is 26): fires when the
+                // WebView's compositor has a frame of this page ready to draw.
+                postVisualStateCallback(1L, object : WebView.VisualStateCallback {
+                    override fun onVisualStateFlushed(requestId: Long) {
+                        framePainted = true
+                    }
+                })
                 fun checkReady(attempt: Int) {
                     if (jsReady) return
                     evaluateJavascript("window.__ready === true") { ready ->
