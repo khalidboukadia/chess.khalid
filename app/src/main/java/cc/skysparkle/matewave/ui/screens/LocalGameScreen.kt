@@ -43,37 +43,37 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 
 private val PageBackground = Color(0xFF121413)
 /** Shown in the menu and above the board so it is clear which build is installed. */
-const val BUILD_LABEL = "build 2026-12-06 a"
+const val BUILD_LABEL = "build 2026-12-06 b"
 private const val ASSET_DOMAIN = "appassets.androidplatform.net"
 private const val LOCAL_BOARD_URL = "https://$ASSET_DOMAIN/assets/localboard/index.html"
 
-private sealed interface BoardState {
-    data object Loading : BoardState
-    data object Ready : BoardState
-    data class Failed(val report: String) : BoardState
-}
-
 /**
  * Pass and play on one phone. The board is Lichess' Chessground with chess.js for the rules,
- * served from the app's own assets through WebViewAssetLoader (see `localboard-web`);
- * nothing is loaded from the network.
+ * served from the app's own assets through WebViewAssetLoader (see `localboard-web`).
  *
- * Two defences against the "black board" failure seen on low-end phones:
- *  - the WebView renders in software (LAYER_TYPE_SOFTWARE): GPU-composited WebViews inside
- *    Compose paint nothing but black on some weak GPUs, while the rest of the app is fine;
- *  - if the page still does not signal readiness, the failure is explained by a native
- *    Compose overlay (which always paints) instead of a silent black box.
+ * Diagnostic build: a native status panel above the WebView reports, in Compose (which
+ * always paints), the three stages that must all succeed for the board to be visible:
+ * the page's JavaScript finished (window.__ready), the WebView actually painted a frame
+ * (visual state callback), or a failure with the captured console log. The panel can be
+ * hidden once the board is on screen.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun LocalGameScreen(onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val currentOnBack = rememberUpdatedState(onBack)
-    var boardState by remember { mutableStateOf<BoardState>(BoardState.Loading) }
-    val currentState = rememberUpdatedState(boardState)
+    var jsReady by remember { mutableStateOf(false) }
+    var framePainted by remember { mutableStateOf(false) }
+    var failure by remember { mutableStateOf<String?>(null) }
+    var panelHidden by remember { mutableStateOf(false) }
+    var showLog by remember { mutableStateOf(false) }
+    val logState = remember { mutableStateOf("") }
+    val paintedState = rememberUpdatedState(framePainted)
 
     Column(
         modifier = Modifier
@@ -96,6 +96,59 @@ fun LocalGameScreen(onBack: () -> Unit) {
         )
         Text(BUILD_LABEL, color = Color(0xFF9AA39D), fontSize = 12.sp)
     }
+    // Native diagnostic panel: drawn by Compose, so it is visible even when the WebView
+    // paints nothing. It names the exact stage where the board stops.
+    if (!panelHidden) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF1C1F1D))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            val pkg = remember {
+                if (Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } else null
+            }
+            Text("WebView: ${pkg ?: "none found"}", color = Color(0xFF9AA39D), fontSize = 12.sp)
+            Text(
+                "Board script: " + (if (jsReady) "started ✓" else "not started yet"),
+                color = if (jsReady) Color(0xFFB6F23A) else Color.White, fontSize = 13.sp
+            )
+            Text(
+                "Board picture: " + (if (framePainted) "painted ✓" else "not painted yet"),
+                color = if (framePainted) Color(0xFFB6F23A) else Color.White, fontSize = 13.sp
+            )
+            if (failure != null) {
+                Text(failure!!, color = Color(0xFFFF8080), fontSize = 13.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                if (framePainted) {
+                    Text(
+                        "Hide this panel",
+                        color = Color(0xFFB6F23A),
+                        fontSize = 13.sp,
+                        modifier = Modifier.clickable { panelHidden = true }.padding(vertical = 6.dp)
+                    )
+                }
+                Text(
+                    if (showLog) "Hide details" else "Show details",
+                    color = Color(0xFF9AA39D),
+                    fontSize = 13.sp,
+                    modifier = Modifier.clickable { showLog = !showLog }.padding(vertical = 6.dp)
+                )
+            }
+            if (showLog) {
+                Text(
+                    logState.value.ifEmpty { "(no messages yet)" },
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    modifier = Modifier
+                        .height(160.dp)
+                        .verticalScroll(rememberScrollState())
+                        .padding(top = 4.dp)
+                )
+            }
+        }
+    }
     Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -117,14 +170,9 @@ fun LocalGameScreen(onBack: () -> Unit) {
                 settings.builtInZoomControls = false
 
                 val log = StringBuilder()
-                fun fullReport(title: String): String {
-                    val pkg = if (Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } else "?"
-                    return "$title\n\nAndroid ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MODEL}\nWebView: $pkg\n\n$log"
-                }
-                fun fail(title: String) {
-                    if (currentState.value !is BoardState.Ready) {
-                        boardState = BoardState.Failed(fullReport(title))
-                    }
+                fun note(text: String) {
+                    log.append(text).append('\n')
+                    logState.value = log.toString()
                 }
 
                 val assetLoader = WebViewAssetLoader.Builder()
@@ -140,19 +188,24 @@ fun LocalGameScreen(onBack: () -> Unit) {
                     // The page never navigates away.
                     override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
 
+                    override fun onPageFinished(view: WebView, url: String) {
+                        note("page finished loading")
+                    }
+
                     override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                        log.append("load error ${request.url}: ${error.description}\n")
-                        if (request.isForMainFrame) fail("The board page could not be loaded")
+                        note("load error ${request.url}: ${error.description}")
+                        if (request.isForMainFrame) failure = "The board page could not be loaded."
                     }
 
                     override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-                        fail("The WebView process stopped (crashed=${detail.didCrash()})")
+                        note("render process gone, crashed=${detail.didCrash()}")
+                        failure = "The WebView process stopped."
                         return true
                     }
                 }
                 webChromeClient = object : WebChromeClient() {
                     override fun onConsoleMessage(m: ConsoleMessage): Boolean {
-                        log.append("${m.messageLevel()} ${m.message()} (${m.sourceId()}:${m.lineNumber()})\n")
+                        note("${m.messageLevel()} ${m.message()} (${m.sourceId()}:${m.lineNumber()})")
                         return true
                     }
                 }
@@ -165,15 +218,34 @@ fun LocalGameScreen(onBack: () -> Unit) {
 
                 loadUrl(LOCAL_BOARD_URL)
 
-                // The page sets window.__ready when the board is up. Poll for it; if it never
-                // comes, say so natively (the overlay always paints) and keep the page alive.
+                // Probe 1: did the page's script run to the end (window.__ready)?
+                // Probe 2: did the WebView compositor ever produce a frame of the page?
                 val handler = Handler(Looper.getMainLooper())
+                if (WebViewFeature.isFeatureSupported(WebViewFeature.VISUAL_STATE_CALLBACK)) {
+                    WebViewCompat.postVisualStateCallback(this, 1L, object : WebViewCompat.VisualStateCallback() {
+                        override fun onVisualStateFlushed(requestId: Long) {
+                            framePainted = true
+                        }
+                    })
+                } else {
+                    note("visual state callback not supported on this WebView")
+                }
                 fun checkReady(attempt: Int) {
-                    if (currentState.value is BoardState.Ready) return
+                    if (jsReady) return
                     evaluateJavascript("window.__ready === true") { ready ->
                         when {
-                            ready == "true" -> boardState = BoardState.Ready
-                            attempt >= 6 -> fail("The board did not start")
+                            ready == "true" -> {
+                                jsReady = true
+                                // Nudge a repaint once the board exists.
+                                invalidate()
+                                handler.postDelayed({
+                                    if (!paintedState.value) {
+                                        note("script is ready but no frame was painted")
+                                        failure = "The board runs but the WebView does not draw it on this phone."
+                                    }
+                                }, 6000)
+                            }
+                            attempt >= 8 -> failure = "The board did not start."
                             else -> handler.postDelayed({ checkReady(attempt + 1) }, 3000)
                         }
                     }
@@ -186,27 +258,13 @@ fun LocalGameScreen(onBack: () -> Unit) {
             webView.destroy()
         }
     )
-    when (val state = boardState) {
-        is BoardState.Loading -> {
-            Text(
-                "Loading board…",
-                color = Color(0xFFB6F23A),
-                fontSize = 18.sp,
-                modifier = Modifier.align(Alignment.Center)
-            )
-        }
-        is BoardState.Failed -> {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Color(0xFF440000))
-                    .verticalScroll(rememberScrollState())
-                    .padding(16.dp)
-            ) {
-                Text(state.report, color = Color.White, fontSize = 13.sp)
-            }
-        }
-        is BoardState.Ready -> Unit
+    if (!jsReady && failure == null) {
+        Text(
+            "Loading board…",
+            color = Color(0xFFB6F23A),
+            fontSize = 18.sp,
+            modifier = Modifier.align(Alignment.Center)
+        )
     }
     }
     }
