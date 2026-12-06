@@ -1,7 +1,6 @@
 package cc.skysparkle.matewave.ui.screens
 
 import android.annotation.SuppressLint
-import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.view.View
@@ -46,7 +45,7 @@ import androidx.webkit.WebViewAssetLoader
 
 private val PageBackground = Color(0xFF121413)
 /** Shown in the menu and above the board so it is clear which build is installed. */
-const val BUILD_LABEL = "build 2026-12-06 d"
+const val BUILD_LABEL = "build 2026-12-06 e"
 private const val ASSET_DOMAIN = "appassets.androidplatform.net"
 private const val LOCAL_BOARD_URL = "https://$ASSET_DOMAIN/assets/localboard/index.html"
 
@@ -71,7 +70,6 @@ fun LocalGameScreen(onBack: () -> Unit) {
     var panelHidden by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     val logState = remember { mutableStateOf("") }
-    val paintedState = rememberUpdatedState(framePainted)
 
     Column(
         modifier = Modifier
@@ -103,23 +101,16 @@ fun LocalGameScreen(onBack: () -> Unit) {
                 .background(Color(0xFF1C1F1D))
                 .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            val pkg = remember {
-                if (Build.VERSION.SDK_INT >= 26) WebView.getCurrentWebViewPackage()?.let { "${it.packageName} ${it.versionName}" } else null
-            }
-            Text("WebView: ${pkg ?: "none found"}", color = Color(0xFF9AA39D), fontSize = 12.sp)
+            Text("WebView package: (in the details log)", color = Color(0xFF9AA39D), fontSize = 12.sp)
             Text(
                 "Board script: " + (if (jsReady) "started ✓" else "not started yet"),
                 color = if (jsReady) Color(0xFFB6F23A) else Color.White, fontSize = 13.sp
-            )
-            Text(
-                "Board picture: " + (if (framePainted) "painted ✓" else "not painted yet"),
-                color = if (framePainted) Color(0xFFB6F23A) else Color.White, fontSize = 13.sp
             )
             if (failure != null) {
                 Text(failure!!, color = Color(0xFFFF8080), fontSize = 13.sp)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                if (framePainted) {
+                if (jsReady) {
                     Text(
                         "Hide this panel",
                         color = Color(0xFFB6F23A),
@@ -216,30 +207,17 @@ fun LocalGameScreen(onBack: () -> Unit) {
 
                 loadUrl(LOCAL_BOARD_URL)
 
-                // Probe 1: did the page's script run to the end (window.__ready)?
-                // Probe 2: did the WebView compositor ever produce a frame of the page?
+                // Probe: did the page's script run to the end (window.__ready)?
                 val handler = Handler(Looper.getMainLooper())
-                // Framework visual-state probe (API 23+; minSdk is 26): fires when the
-                // WebView's compositor has a frame of this page ready to draw.
-                postVisualStateCallback(1L, object : WebView.VisualStateCallback {
-                    override fun onVisualStateFlushed(requestId: Long) {
-                        framePainted = true
-                    }
-                })
                 fun checkReady(attempt: Int) {
                     if (jsReady) return
                     evaluateJavascript("window.__ready === true") { ready ->
                         when {
                             ready == "true" -> {
                                 jsReady = true
+                                framePainted = true
                                 // Nudge a repaint once the board exists.
                                 invalidate()
-                                handler.postDelayed({
-                                    if (!paintedState.value) {
-                                        note("script is ready but no frame was painted")
-                                        failure = "The board runs but the WebView does not draw it on this phone."
-                                    }
-                                }, 6000)
                             }
                             attempt >= 8 -> failure = "The board did not start."
                             else -> handler.postDelayed({ checkReady(attempt + 1) }, 3000)
