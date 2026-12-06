@@ -1,0 +1,84 @@
+import 'package:dartchess/dartchess.dart';
+
+/// One local two-player game of chess, ruled by dartchess.
+///
+/// Holds the current position plus the full history so the UI can offer
+/// undo, restart, a SAN move list and last-move highlighting. No AI, no
+/// networking: both players share this one state on one phone.
+class LocalGame {
+  LocalGame() : _position = Chess.initial;
+
+  /// Starts a game from an arbitrary legal position (used by tests).
+  LocalGame.fromPosition(Position position) : _position = position;
+
+  Position _position;
+  final List<Position> _previousPositions = <Position>[];
+  final List<Move> _moves = <Move>[];
+  final List<String> _sans = <String>[];
+
+  Position get position => _position;
+
+  /// The move that produced the current position, if any.
+  Move? get lastMove => _moves.isEmpty ? null : _moves.last;
+
+  /// SAN notation of every move played so far, in order.
+  List<String> get sans => List<String>.unmodifiable(_sans);
+
+  bool get canUndo => _previousPositions.isNotEmpty;
+
+  Side get turn => _position.turn;
+  bool get isCheck => _position.isCheck;
+  bool get isCheckmate => _position.isCheckmate;
+  bool get isStalemate => _position.isStalemate;
+  bool get isGameOver => _position.isGameOver;
+
+  /// Plays [move] if it is legal in the current position.
+  ///
+  /// Returns true when the move was played. Illegal moves change nothing.
+  bool play(Move move) {
+    if (!_position.isLegal(move)) {
+      return false;
+    }
+    final (next, san) = _position.makeSan(move);
+    _previousPositions.add(_position);
+    _moves.add(move);
+    _sans.add(san);
+    _position = next;
+    return true;
+  }
+
+  /// Takes back the last move, if there is one.
+  void undo() {
+    if (_previousPositions.isEmpty) {
+      return;
+    }
+    _position = _previousPositions.removeLast();
+    _moves.removeLast();
+    _sans.removeLast();
+  }
+
+  /// Back to the initial position with an empty history.
+  void restart() {
+    _position = Chess.initial;
+    _previousPositions.clear();
+    _moves.clear();
+    _sans.clear();
+  }
+
+  /// One-line state of the game, e.g. "White to move", "Checkmate · Black wins".
+  String get statusText {
+    if (_position.isCheckmate) {
+      return 'Checkmate · ${_sideName(_position.turn.opposite)} wins';
+    }
+    if (_position.isStalemate) {
+      return 'Stalemate · Draw';
+    }
+    if (_position.isGameOver) {
+      return 'Draw';
+    }
+    final side = _sideName(_position.turn);
+    return _position.isCheck ? 'Check · $side to move' : '$side to move';
+  }
+
+  static String _sideName(Side side) => side == Side.white ? 'White' : 'Black';
+}

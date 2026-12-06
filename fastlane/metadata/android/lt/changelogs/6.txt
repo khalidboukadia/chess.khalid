@@ -1,4 +1,0 @@
-• Vibracija dabar įjungiama ir išjungiama tik vienoje vietoje: Nustatymai → Garsas
-• Iš ekrano „Leidimai“ pašalintas ryšio žurnalas ir tinklo skaitikliai
-• Pašalintas pasenusios programos tikrinimas ir jo įspėjimai jungiantis prie varžovo ar stebint draugo partiją
-• Piktogramos prie visų parinkčių skiltyje „Lentos išvaizda“

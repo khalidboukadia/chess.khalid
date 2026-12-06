@@ -1,3 +1,0 @@
-• Appearance: choose the app colors — Matewave, pastel Lavender, Peach, Mint and Sky, or Device colors from your wallpaper (Material You, Android 12+)
-• The rating on the home screen no longer opens statistics
-• Labels on the draw and resign buttons are no longer cut off

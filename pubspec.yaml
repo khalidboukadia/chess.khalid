@@ -1,0 +1,33 @@
+name: matewave
+description: "Matewave — Local Chess: two players, one phone. Lichess' Chessground board with dartchess rules."
+publish_to: 'none'
+version: 2.0.0+1
+
+environment:
+  sdk: '>=3.7.0 <4.0.0'
+  flutter: '>=3.29.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.12.0
+  chessground:
+    path: packages/flutter-chessground
+  dartchess:
+    path: packages/dartchess
+
+dependency_overrides:
+  # chessground declares dartchess from pub.dev; this project uses the
+  # vendored copy in packages/ for everything.
+  dartchess:
+    path: packages/dartchess
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/logo_knight.png

@@ -1,0 +1,458 @@
+import 'dart:math' as math;
+
+import 'package:chessground/chessground.dart';
+import 'package:dartchess/dartchess.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'game.dart';
+
+// The Matewave palette, carried over from the previous (Kotlin) app so the
+// Flutter version keeps the same visual identity.
+const Color _background = Color(0xFF0C0F0E);
+const Color _surface1 = Color(0xFF161B19);
+const Color _accent = Color(0xFF35E07E);
+const Color _onAccent = Color(0xFF0B1610);
+const Color _ink = Colors.white;
+
+const String _buildLabel = 'flutter build 2026-12-06';
+
+void main() {
+  runApp(const MatewaveApp());
+}
+
+class MatewaveApp extends StatelessWidget {
+  const MatewaveApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Matewave — Local Chess',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: _background,
+        colorScheme: const ColorScheme.dark(
+          primary: _accent,
+          onPrimary: _onAccent,
+          surface: _surface1,
+        ),
+      ),
+      home: const HomePage(),
+    );
+  }
+}
+
+/// Home: the app's single elegant card, in the old menu's design language —
+/// knight badge, green card, a black king turned to face the other player
+/// and a white knight facing this one.
+class HomePage extends StatelessWidget {
+  const HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            children: [
+              const Spacer(),
+              Container(
+                width: 72,
+                height: 72,
+                decoration: const BoxDecoration(
+                  color: _accent,
+                  shape: BoxShape.circle,
+                ),
+                alignment: Alignment.center,
+                child: Image.asset(
+                  'assets/logo_knight.png',
+                  width: 32,
+                  height: 46,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'matewave',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 22,
+                  letterSpacing: -0.4,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 28),
+              _LocalChessCard(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const GamePage(),
+                    ),
+                  );
+                },
+              ),
+              const Spacer(),
+              TextButton(
+                onPressed: () => showLicensePage(
+                  context: context,
+                  applicationName: 'Matewave',
+                ),
+                child: Text(
+                  'Licenses',
+                  style: TextStyle(color: _ink.withValues(alpha: 0.55)),
+                ),
+              ),
+              Text(
+                _buildLabel,
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.35),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The green "Local Chess" card with a subtle press animation.
+class _LocalChessCard extends StatefulWidget {
+  const _LocalChessCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  State<_LocalChessCard> createState() => _LocalChessCardState();
+}
+
+class _LocalChessCardState extends State<_LocalChessCard> {
+  double _scale = 1;
+
+  void _setScale(double value) {
+    if (_scale != value) {
+      setState(() => _scale = value);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final assets = PieceSet.cburnettAssets;
+    return GestureDetector(
+      onTapDown: (_) => _setScale(0.97),
+      onTapUp: (_) => _setScale(1),
+      onTapCancel: () => _setScale(1),
+      onTap: widget.onTap,
+      child: AnimatedScale(
+        scale: _scale,
+        duration: const Duration(milliseconds: 120),
+        child: Container(
+          width: double.infinity,
+          height: 230,
+          decoration: BoxDecoration(
+            color: _accent,
+            borderRadius: BorderRadius.circular(28),
+          ),
+          child: Stack(
+            children: [
+              Positioned(
+                top: 10,
+                right: 12,
+                child: Transform.rotate(
+                  angle: math.pi,
+                  child: Image(
+                    image: assets[PieceKind.blackKing]!,
+                    width: 104,
+                    height: 104,
+                  ),
+                ),
+              ),
+              Positioned(
+                bottom: 10,
+                right: 12,
+                child: Image(
+                  image: assets[PieceKind.whiteKnight]!,
+                  width: 104,
+                  height: 104,
+                ),
+              ),
+              const Positioned(
+                left: 20,
+                top: 0,
+                bottom: 0,
+                width: 220,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Local Chess',
+                      style: TextStyle(
+                        color: _onAccent,
+                        fontSize: 24,
+                        height: 30 / 24,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(height: 6),
+                    Text(
+                      'Face to face on one screen',
+                      style: TextStyle(
+                        color: Color(0xB30B1610),
+                        fontSize: 15,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The chess screen: Lichess' Chessground board ruled by dartchess, two
+/// players on one phone. The board turns to face whoever is to move, and
+/// each end of the phone has that player's own bar, readable from their
+/// side, with undo and restart.
+class GamePage extends StatefulWidget {
+  const GamePage({super.key});
+
+  @override
+  State<GamePage> createState() => _GamePageState();
+}
+
+class _GamePageState extends State<GamePage> {
+  final LocalGame _game = LocalGame();
+  late final ChessboardController _controller;
+  final ScrollController _historyController = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = ChessboardController(game: _buildGameData());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _historyController.dispose();
+    super.dispose();
+  }
+
+  GameData _buildGameData() {
+    final position = _game.position;
+    return GameData(
+      fen: position.fen,
+      lastMove: _game.lastMove,
+      playerSide:
+          position.turn == Side.white ? PlayerSide.white : PlayerSide.black,
+      validMoves: makeLegalMoves(position),
+      sideToMove: position.turn,
+      kingSquareInCheck:
+          position.isCheck ? position.board.kingOf(position.turn) : null,
+    );
+  }
+
+  void _syncBoard() {
+    _controller.updatePosition(_buildGameData());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_historyController.hasClients) {
+        _historyController.jumpTo(
+          _historyController.position.maxScrollExtent,
+        );
+      }
+    });
+  }
+
+  void _onMove(Move move, {bool? viaDragAndDrop}) {
+    if (_game.play(move)) {
+      setState(_syncBoard);
+    }
+  }
+
+  void _undo() {
+    if (!_game.canUndo) {
+      return;
+    }
+    _game.undo();
+    setState(_syncBoard);
+  }
+
+  void _restart() {
+    _game.restart();
+    setState(_syncBoard);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const settings = ChessboardSettings(
+      // Lichess' own look: brown board, cburnett pieces (the package defaults),
+      // pieces of the far player turned to face them, no premoves or drawing
+      // in a face-to-face game.
+      pieceOrientationBehavior: PieceOrientationBehavior.opponentUpsideDown,
+      enablePremoves: false,
+      drawShape: DrawShapeOptions(enable: false),
+      animationDuration: Duration(milliseconds: 200),
+    );
+
+    final orientation = _game.turn;
+    final topSide = orientation.opposite;
+
+    return Scaffold(
+      body: SafeArea(
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            // The board takes the full width, but never more than the height
+            // left over by the bars around it, so the screen fits any phone.
+            const chromeHeight = 232.0;
+            final boardSize = math.min(
+              constraints.maxWidth,
+              math.max(0.0, constraints.maxHeight - chromeHeight),
+            );
+            return Column(
+              children: [
+                _header(context),
+                const Spacer(),
+                _playerBar(topSide, rotated: true),
+                Chessboard(
+                  controller: _controller,
+                  size: boardSize,
+                  settings: settings,
+                  orientation: orientation,
+                  onMove: _onMove,
+                ),
+                _playerBar(orientation, rotated: false),
+                _statusLine(),
+                _historyStrip(),
+                const Spacer(),
+              ],
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Widget _header(BuildContext context) {
+    return Row(
+      children: [
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: const Text('Menu'),
+          style: TextButton.styleFrom(foregroundColor: _ink),
+        ),
+        const Spacer(),
+        Text(
+          _buildLabel,
+          style: TextStyle(color: _ink.withValues(alpha: 0.4), fontSize: 11),
+        ),
+        const SizedBox(width: 12),
+      ],
+    );
+  }
+
+  /// One player's bar. The far player's bar is rotated so they can read it
+  /// from their side of the phone.
+  Widget _playerBar(Side side, {required bool rotated}) {
+    final isTurn = _game.turn == side && !_game.isGameOver;
+    final bar = Container(
+      color: _surface1,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Row(
+        children: [
+          const SizedBox(width: 4),
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: side == Side.white ? Colors.white : Colors.black,
+              shape: BoxShape.circle,
+              border: Border.all(color: _ink.withValues(alpha: 0.4)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            side == Side.white ? 'White' : 'Black',
+            style: const TextStyle(color: _ink, fontSize: 14),
+          ),
+          if (isTurn)
+            Text(
+              _game.isCheck ? ' · check!' : ' · to move',
+              style: const TextStyle(color: _accent, fontSize: 14),
+            ),
+          const Spacer(),
+          IconButton(
+            onPressed: _game.canUndo ? _undo : null,
+            icon: const Icon(Icons.undo, size: 20),
+            color: _ink,
+            tooltip: 'Undo',
+          ),
+          IconButton(
+            onPressed: _restart,
+            icon: const Icon(Icons.refresh, size: 20),
+            color: _ink,
+            tooltip: 'Restart',
+          ),
+        ],
+      ),
+    );
+    return rotated ? RotatedBox(quarterTurns: 2, child: bar) : bar;
+  }
+
+  Widget _statusLine() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Text(
+        _game.statusText,
+        style: const TextStyle(
+          color: _accent,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _historyStrip() {
+    final sans = _game.sans;
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.centerLeft,
+      child: sans.isEmpty
+          ? Text(
+              'No moves yet',
+              style: TextStyle(color: _ink.withValues(alpha: 0.4)),
+            )
+          : ListView.builder(
+              controller: _historyController,
+              scrollDirection: Axis.horizontal,
+              itemCount: sans.length,
+              itemBuilder: (context, i) {
+                final label =
+                    i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
+                return Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: _ink.withValues(alpha: i == sans.length - 1 ? 1 : 0.55),
+                        fontSize: 14,
+                        fontWeight: i == sans.length - 1
+                            ? FontWeight.w700
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
