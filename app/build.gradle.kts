@@ -97,6 +97,8 @@ dependencies {
 
     implementation(libs.kotlinx.coroutines.android)
 
+    implementation(libs.androidx.webkit)
+
 
     testImplementation(libs.junit)
     testImplementation(libs.org.json)
