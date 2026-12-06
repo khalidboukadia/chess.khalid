@@ -45,7 +45,7 @@ import androidx.webkit.WebViewAssetLoader
 
 private val PageBackground = Color(0xFF121413)
 /** Shown in the menu and above the board so it is clear which build is installed. */
-const val BUILD_LABEL = "build 2026-12-06 e"
+const val BUILD_LABEL = "build 2026-12-06 f"
 private const val ASSET_DOMAIN = "appassets.androidplatform.net"
 private const val LOCAL_BOARD_URL = "https://$ASSET_DOMAIN/assets/localboard/index.html"
 
@@ -143,9 +143,9 @@ fun LocalGameScreen(onBack: () -> Unit) {
         modifier = Modifier.fillMaxSize(),
         factory = { context ->
             WebView(context).apply {
-                // Software rendering: on some low-end GPUs a hardware-composited WebView
-                // inside Compose shows only black. A chess board does not need the GPU.
-                setLayerType(View.LAYER_TYPE_SOFTWARE, null)
+                // Default (hardware) layer: the software layer made Chromium exhaust its
+                // tile memory in the emulator test (JS ran, nothing painted), while the
+                // same page renders fine in a plainly hosted WebView.
                 setBackgroundColor(0xFF121413.toInt())
                 keepScreenOn = true
                 overScrollMode = View.OVER_SCROLL_NEVER
