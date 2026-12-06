@@ -46,7 +46,7 @@ import androidx.webkit.WebViewAssetLoader
 
 private val PageBackground = Color(0xFF121413)
 /** Shown in the menu and above the board so it is clear which build is installed. */
-const val BUILD_LABEL = "build 2026-12-06 c"
+const val BUILD_LABEL = "build 2026-12-06 d"
 private const val ASSET_DOMAIN = "appassets.androidplatform.net"
 private const val LOCAL_BOARD_URL = "https://$ASSET_DOMAIN/assets/localboard/index.html"
 
