@@ -1,5 +1,5 @@
-# Builds an installable (debug-signed) APK and publishes it as a GitHub release,
-# so it can be downloaded and installed straight from a phone.
+# Builds the Flutter app into an installable (debug-signed) APK and publishes
+# it as a GitHub release, so it can be downloaded and installed from a phone.
 name: Build installable APK
 
 on:
@@ -20,38 +20,29 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # The one-phone board (Chessground + chess.js): bundle it into the app's assets and test it
-      # in a real browser before the app is built.
-      - uses: actions/setup-node@v4
+      - uses: subosito/flutter-action@v2
         with:
-          node-version: 22
+          flutter-version: '3.50.2'
+          channel: 'stable'
+          cache: true
 
-      - name: Build and test the one-phone board
-        working-directory: localboard-web
-        run: |
-          npm install --no-audit --no-fund
-          npx playwright install --with-deps chromium
-          npm run build
-          npm test
+      - name: Install dependencies
+        run: flutter pub get
 
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: 21
+      - name: Analyze
+        run: flutter analyze
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Test
+        run: flutter test
 
       - name: Build debug APK
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon assembleDebug
+        run: flutter build apk --debug
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          apk=$(ls app/build/outputs/apk/debug/*.apk | head -1)
-          cp "$apk" Matewave-debug.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk Matewave-debug.apk
           gh release delete phone-build --cleanup-tag --yes || true
           gh release create phone-build Matewave-debug.apk \
             --target "$GITHUB_SHA" --prerelease \
