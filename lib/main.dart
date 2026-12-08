@@ -5,6 +5,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'game.dart';
+import 'sound.dart';
 
 // The Matewave palette, carried over from the previous (Kotlin) app so the
 // Flutter version keeps the same visual identity.
@@ -272,6 +273,13 @@ class _GamePageState extends State<GamePage> {
   void _onMove(Move move, {bool? viaDragAndDrop}) {
     if (_game.play(move)) {
       setState(_syncBoard);
+      final sound = BoardSound.forSan(
+        _game.sans.last,
+        gameOver: _game.isGameOver,
+      );
+      if (sound != null) {
+        BoardSound.play(sound);
+      }
     }
   }
 
