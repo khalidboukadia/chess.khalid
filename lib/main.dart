@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chessground/chessground.dart';
@@ -5,6 +6,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'game.dart';
+import 'nearby.dart';
 import 'sound.dart';
 import 'storage.dart';
 
@@ -121,6 +123,16 @@ class _HomePageState extends State<HomePage> {
               ),
               const SizedBox(height: 28),
               _LocalChessCard(onTap: () => _openGame()),
+              const SizedBox(height: 14),
+              _TwoPhonesCard(
+                onTap: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LobbyPage(),
+                    ),
+                  );
+                },
+              ),
               if (_saved != null) ...[
                 const SizedBox(height: 14),
                 _SavedGameCard(
@@ -908,6 +920,694 @@ class SavePromptOverlay extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The two-phones card on the home page: each player on his own phone,
+/// connected directly (Bluetooth / Wi-Fi Direct), no internet.
+class _TwoPhonesCard extends StatelessWidget {
+  const _TwoPhonesCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _surface1,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.smartphone, color: _accent, size: 34),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Two phones',
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Each player on his own phone · offline',
+                      style: TextStyle(
+                        color: _ink.withValues(alpha: 0.55),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right,
+                color: _ink.withValues(alpha: 0.55),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The two-phone lobby: one player hosts (White), the other joins (Black).
+/// The phones find each other by themselves — tap and play.
+class LobbyPage extends StatefulWidget {
+  const LobbyPage({super.key});
+
+  @override
+  State<LobbyPage> createState() => _LobbyPageState();
+}
+
+class _LobbyPageState extends State<LobbyPage> {
+  final NearbyBridge _bridge = NearbyBridge.instance;
+  StreamSubscription<NearbyEvent>? _sub;
+  final List<({String id, String name})> _found = [];
+  String _status =
+      'One of you hosts the game and plays White; the other joins and plays Black.';
+  bool _searching = false;
+  bool _isHost = false;
+  bool _navigated = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _sub = _bridge.events.listen(_onEvent);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    if (!_navigated) {
+      _bridge.stopAll();
+    }
+    super.dispose();
+  }
+
+  void _onEvent(NearbyEvent event) {
+    if (!mounted) {
+      return;
+    }
+    switch (event.type) {
+      case 'found':
+        setState(() {
+          if (event.id != null && !_found.any((f) => f.id == event.id)) {
+            _found.add((id: event.id!, name: event.name ?? 'Phone'));
+          }
+        });
+      case 'lost':
+        setState(() => _found.removeWhere((f) => f.id == event.id));
+      case 'connected':
+        _goToGame();
+      case 'disconnected':
+        setState(() => _status = 'Connection dropped. Try again.');
+    }
+  }
+
+  void _goToGame() {
+    if (_navigated) {
+      return;
+    }
+    _navigated = true;
+    _bridge.stopSearch();
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            OnlineGamePage(mySide: _isHost ? Side.white : Side.black),
+      ),
+    );
+  }
+
+  Future<void> _host() async {
+    if (!await _bridge.ensurePermissions()) {
+      setState(() => _status =
+          'Permission needed: allow Nearby devices / Location so the phones can find each other.');
+      return;
+    }
+    _isHost = true;
+    await _bridge.startHost('Host (White)');
+    setState(() {
+      _searching = true;
+      _status =
+          'Waiting for your friend… tell him to open Two phones and tap "Join a game".';
+    });
+  }
+
+  Future<void> _join() async {
+    if (!await _bridge.ensurePermissions()) {
+      setState(() => _status =
+          'Permission needed: allow Nearby devices / Location so the phones can find each other.');
+      return;
+    }
+    _isHost = false;
+    await _bridge.startJoin('Guest (Black)');
+    setState(() {
+      _searching = true;
+      _status = 'Searching for games near you…';
+    });
+  }
+
+  Future<void> _cancelSearch() async {
+    await _bridge.stopAll();
+    setState(() {
+      _searching = false;
+      _found.clear();
+      _status =
+          'One of you hosts the game and plays White; the other joins and plays Black.';
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: const Text('Menu'),
+                    style: TextButton.styleFrom(foregroundColor: _ink),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Two phones',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'No internet needed — the phones connect directly.',
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.55),
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(
+                _status,
+                style: const TextStyle(color: _accent, fontSize: 15),
+              ),
+              const SizedBox(height: 20),
+              if (!_searching) ...[
+                FilledButton.icon(
+                  onPressed: _host,
+                  icon: const Icon(Icons.wifi_tethering, size: 20),
+                  label: const Text('Host a game · play White'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _accent,
+                    foregroundColor: _onAccent,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: _join,
+                  icon: const Icon(Icons.search, size: 20),
+                  label: const Text('Join a game · play Black'),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _surface2,
+                    foregroundColor: _ink,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+              ] else ...[
+                if (!_isHost)
+                  Expanded(
+                    child: _found.isEmpty
+                        ? Center(
+                            child: Text(
+                              'No games found yet…',
+                              style: TextStyle(
+                                color: _ink.withValues(alpha: 0.5),
+                              ),
+                            ),
+                          )
+                        : ListView.builder(
+                            itemCount: _found.length,
+                            itemBuilder: (context, i) {
+                              final f = _found[i];
+                              return ListTile(
+                                leading: const Icon(
+                                  Icons.smartphone,
+                                  color: _accent,
+                                ),
+                                title: Text(
+                                  f.name,
+                                  style: const TextStyle(color: _ink),
+                                ),
+                                subtitle: Text(
+                                  'Tap to connect',
+                                  style: TextStyle(
+                                    color: _ink.withValues(alpha: 0.55),
+                                  ),
+                                ),
+                                onTap: () {
+                                  setState(() =>
+                                      _status = 'Connecting to ${f.name}…');
+                                  _bridge.connect(f.id);
+                                },
+                              );
+                            },
+                          ),
+                  )
+                else
+                  const Expanded(
+                    child: Center(
+                      child: CircularProgressIndicator(color: _accent),
+                    ),
+                  ),
+                TextButton(
+                  onPressed: _cancelSearch,
+                  style: TextButton.styleFrom(foregroundColor: _ink),
+                  child: const Text('Cancel'),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The two-phone game screen: same board and rules as the local game, but
+/// only your own pieces move on your phone; every move travels to the
+/// other phone as the full move list, so the boards never drift apart.
+class OnlineGamePage extends StatefulWidget {
+  const OnlineGamePage({super.key, required this.mySide});
+
+  /// The colour this phone plays.
+  final Side mySide;
+
+  @override
+  State<OnlineGamePage> createState() => _OnlineGamePageState();
+}
+
+class _OnlineGamePageState extends State<OnlineGamePage> {
+  final NearbyBridge _bridge = NearbyBridge.instance;
+  StreamSubscription<NearbyEvent>? _sub;
+  LocalGame _game = LocalGame();
+  late final ChessboardController _controller;
+  final ScrollController _historyController = ScrollController();
+  Side? _resignedBy;
+  bool _peerLeft = false;
+  bool _resultDismissed = false;
+
+  Side get _mySide => widget.mySide;
+  Side get _peerSide => _mySide.opposite;
+  bool get _isOver => _game.isGameOver || _resignedBy != null;
+  Side? get _winner =>
+      _resignedBy != null ? _resignedBy!.opposite : _game.winner;
+  String get _reason {
+    if (_resignedBy != null) {
+      return 'Resignation';
+    }
+    if (_game.isCheckmate) {
+      return 'Checkmate';
+    }
+    if (_game.isStalemate) {
+      return 'Stalemate';
+    }
+    return 'Draw';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = ChessboardController(game: _buildGameData());
+    _sub = _bridge.events.listen(_onEvent);
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _controller.dispose();
+    _historyController.dispose();
+    super.dispose();
+  }
+
+  GameData _buildGameData() {
+    final position = _game.position;
+    final myTurn = position.turn == _mySide && !_isOver;
+    return GameData(
+      fen: position.fen,
+      lastMove: _game.lastMove,
+      playerSide: _mySide == Side.white ? PlayerSide.white : PlayerSide.black,
+      validMoves: myTurn
+          ? makeLegalMoves(position)
+          : const <Square, Set<Square>>{},
+      sideToMove: position.turn,
+      kingSquareInCheck:
+          position.isCheck ? position.board.kingOf(position.turn) : null,
+    );
+  }
+
+  void _syncBoard() {
+    _controller.updatePosition(_buildGameData());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_historyController.hasClients) {
+        _historyController.jumpTo(
+          _historyController.position.maxScrollExtent,
+        );
+      }
+    });
+  }
+
+  void _playSound() {
+    if (_game.sans.isEmpty) {
+      return;
+    }
+    final sound = BoardSound.forSan(
+      _game.sans.last,
+      gameOver: _game.isGameOver,
+    );
+    if (sound != null) {
+      BoardSound.play(sound);
+    }
+  }
+
+  void _onMove(Move move, {bool? viaDragAndDrop}) {
+    if (_isOver || _game.turn != _mySide) {
+      return;
+    }
+    if (_game.play(move)) {
+      _resultDismissed = false;
+      setState(_syncBoard);
+      _playSound();
+      _bridge.send(MovesMessage(_game.movesUci));
+    }
+  }
+
+  void _onEvent(NearbyEvent event) {
+    if (!mounted) {
+      return;
+    }
+    switch (event.type) {
+      case 'payload':
+        final message =
+            event.text == null ? null : parseNearbyMessage(event.text!);
+        switch (message) {
+          case MovesMessage(:final movesUci):
+            if (!_sameMoves(movesUci, _game.movesUci)) {
+              setState(() {
+                _game = LocalGame.fromMoves(movesUci);
+                _resultDismissed = false;
+                _syncBoard();
+              });
+              _playSound();
+            }
+          case ResignMessage():
+            setState(() => _resignedBy = _peerSide);
+          case RestartMessage():
+            setState(() {
+              _game = LocalGame();
+              _resignedBy = null;
+              _resultDismissed = false;
+              _syncBoard();
+            });
+          case ByeMessage():
+            setState(() => _peerLeft = true);
+          case null:
+            break;
+        }
+      case 'disconnected':
+        setState(() => _peerLeft = true);
+    }
+  }
+
+  bool _sameMoves(List<String> a, List<String> b) {
+    if (a.length != b.length) {
+      return false;
+    }
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  void _resign() {
+    if (_isOver) {
+      return;
+    }
+    _bridge.send(const ResignMessage());
+    setState(() => _resignedBy = _mySide);
+  }
+
+  void _rematch() {
+    _bridge.send(const RestartMessage());
+    setState(() {
+      _game = LocalGame();
+      _resignedBy = null;
+      _resultDismissed = false;
+      _syncBoard();
+    });
+  }
+
+  Future<void> _leave() async {
+    await _bridge.send(const ByeMessage());
+    await _bridge.stopAll();
+    if (mounted) {
+      Navigator.of(context).pop();
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const settings = ChessboardSettings(
+      // Separate phones: every piece faces the player holding the phone,
+      // and your own colour is always at the bottom of your screen.
+      enablePremoves: false,
+      drawShape: DrawShapeOptions(enable: false),
+      animationDuration: Duration(milliseconds: 200),
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const chromeHeight = 232.0;
+                final boardSize = math.min(
+                  constraints.maxWidth,
+                  math.max(0.0, constraints.maxHeight - chromeHeight),
+                );
+                return Column(
+                  children: [
+                    _header(),
+                    const Spacer(),
+                    _bar(_peerSide, you: false),
+                    Chessboard(
+                      controller: _controller,
+                      size: boardSize,
+                      settings: settings,
+                      orientation: _mySide,
+                      onMove: _onMove,
+                    ),
+                    _bar(_mySide, you: true),
+                    _statusLine(),
+                    _historyStrip(),
+                    const Spacer(),
+                  ],
+                );
+              },
+            ),
+            if (_peerLeft && !_isOver)
+              Container(
+                color: _background.withValues(alpha: 0.86),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+                  decoration: BoxDecoration(
+                    color: _surface2,
+                    borderRadius: BorderRadius.circular(28),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'Your friend left the game',
+                        style: TextStyle(
+                          color: _ink,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      FilledButton(
+                        onPressed: _leave,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: _onAccent,
+                        ),
+                        child: const Text('Back to menu'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            if (_isOver && !_resultDismissed)
+              Container(
+                color: _background.withValues(alpha: 0.86),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _ResultCard(
+                  side: _mySide,
+                  winner: _winner,
+                  reason: _reason,
+                  onRematch: _rematch,
+                  onDismiss: () => setState(() => _resultDismissed = true),
+                  onMenu: _leave,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Row(
+      children: [
+        TextButton.icon(
+          onPressed: _leave,
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: const Text('Menu'),
+          style: TextButton.styleFrom(foregroundColor: _ink),
+        ),
+        const Spacer(),
+        const Icon(Icons.circle, size: 9, color: _accent),
+        const SizedBox(width: 6),
+        Text(
+          'Connected',
+          style: TextStyle(color: _ink.withValues(alpha: 0.7), fontSize: 12),
+        ),
+        const SizedBox(width: 8),
+        IconButton(
+          onPressed: _isOver ? null : _resign,
+          icon: const Icon(Icons.flag_outlined, size: 20),
+          color: _ink,
+          tooltip: 'Resign',
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+
+  Widget _bar(Side side, {required bool you}) {
+    final isTurn = _game.turn == side && !_isOver;
+    return Container(
+      color: _surface1,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      child: Row(
+        children: [
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: side == Side.white ? Colors.white : Colors.black,
+              shape: BoxShape.circle,
+              border: Border.all(color: _ink.withValues(alpha: 0.4)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            you
+                ? 'You (${side == Side.white ? 'White' : 'Black'})'
+                : (side == Side.white ? 'White' : 'Black'),
+            style: const TextStyle(color: _ink, fontSize: 14),
+          ),
+          if (isTurn)
+            Text(
+              _game.isCheck ? ' · check!' : ' · to move',
+              style: const TextStyle(color: _accent, fontSize: 14),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _statusLine() {
+    final String text;
+    if (_isOver) {
+      text = _game.isGameOver
+          ? _game.statusText
+          : (_winner == _mySide ? 'You win!' : 'You lose');
+    } else if (_game.turn == _mySide) {
+      text = 'Your turn';
+    } else {
+      text = 'Waiting for your friend…';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: _accent,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _historyStrip() {
+    final sans = _game.sans;
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.centerLeft,
+      child: sans.isEmpty
+          ? Text(
+              'No moves yet',
+              style: TextStyle(color: _ink.withValues(alpha: 0.4)),
+            )
+          : ListView.builder(
+              controller: _historyController,
+              scrollDirection: Axis.horizontal,
+              itemCount: sans.length,
+              itemBuilder: (context, i) {
+                final label = i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
+                return Padding(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: Center(
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        color: _ink.withValues(alpha: i == sans.length - 1 ? 1 : 0.55),
+                        fontSize: 14,
+                        fontWeight: i == sans.length - 1
+                            ? FontWeight.w700
+                            : FontWeight.normal,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
     );
   }
 }

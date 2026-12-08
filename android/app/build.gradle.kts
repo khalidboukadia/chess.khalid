@@ -47,3 +47,8 @@ kotlin {
 flutter {
     source = "../.."
 }
+
+dependencies {
+    // Nearby Connections: two-phone offline play (Bluetooth + Wi-Fi Direct).
+    implementation("com.google.android.gms:play-services-nearby:19.0.0")
+}
