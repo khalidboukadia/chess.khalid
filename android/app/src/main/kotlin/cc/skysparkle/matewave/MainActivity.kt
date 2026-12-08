@@ -215,7 +215,9 @@ class MainActivity : FlutterActivity() {
                         localName,
                         SERVICE_ID,
                         lifecycleCallback,
-                        AdvertisingOptions.Builder(Strategy.P2P_STAR).build()
+                        AdvertisingOptions.Builder()
+                            .setStrategy(Strategy.P2P_STAR)
+                            .build()
                     ).addOnSuccessListener { result.success(null) }
                         .addOnFailureListener { e ->
                             result.error("advertise_failed", e.message, null)
@@ -226,7 +228,9 @@ class MainActivity : FlutterActivity() {
                     client.startDiscovery(
                         SERVICE_ID,
                         discoveryCallback,
-                        DiscoveryOptions.Builder(Strategy.P2P_STAR).build()
+                        DiscoveryOptions.Builder()
+                            .setStrategy(Strategy.P2P_STAR)
+                            .build()
                     ).addOnSuccessListener { result.success(null) }
                         .addOnFailureListener { e ->
                             result.error("discovery_failed", e.message, null)
