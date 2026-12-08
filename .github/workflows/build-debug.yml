@@ -35,16 +35,16 @@ jobs:
       - name: Test
         run: flutter test
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      - name: Build release APK (ARM only)
+        run: flutter build apk --release --target-platform android-arm,android-arm64
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-debug.apk Matewave-debug.apk
+          cp build/app/outputs/flutter-apk/app-release.apk Matewave.apk
           gh release delete phone-build --cleanup-tag --yes || true
-          gh release create phone-build Matewave-debug.apk \
+          gh release create phone-build Matewave.apk \
             --target "$GITHUB_SHA" --prerelease \
             --title "Phone build" \
             --notes "Installable APK from commit ${GITHUB_SHA::7}"
