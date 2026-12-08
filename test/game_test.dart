@@ -98,6 +98,15 @@ void main() {
       expect(game.isCheckmate, isTrue);
       expect(game.isGameOver, isTrue);
       expect(game.statusText, 'Checkmate · Black wins');
+      expect(game.winner, Side.black);
+      expect(game.isDraw, isFalse);
+    });
+
+    test('winner is null while the game is running', () {
+      final game = LocalGame();
+      game.play(uci('e2e4'));
+      expect(game.winner, isNull);
+      expect(game.isDraw, isFalse);
     });
 
     test('stalemate is detected as a draw', () {
@@ -107,6 +116,8 @@ void main() {
       expect(game.isStalemate, isTrue);
       expect(game.isGameOver, isTrue);
       expect(game.statusText, 'Stalemate · Draw');
+      expect(game.winner, isNull);
+      expect(game.isDraw, isTrue);
     });
 
     test('check is reported in the status', () {

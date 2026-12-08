@@ -11,6 +11,7 @@ import 'sound.dart';
 // Flutter version keeps the same visual identity.
 const Color _background = Color(0xFF0C0F0E);
 const Color _surface1 = Color(0xFF161B19);
+const Color _surface2 = Color(0xFF1F2623);
 const Color _accent = Color(0xFF35E07E);
 const Color _onAccent = Color(0xFF0B1610);
 const Color _ink = Colors.white;
@@ -231,6 +232,7 @@ class _GamePageState extends State<GamePage> {
   final LocalGame _game = LocalGame();
   late final ChessboardController _controller;
   final ScrollController _historyController = ScrollController();
+  bool _resultDismissed = false;
 
   @override
   void initState() {
@@ -272,6 +274,7 @@ class _GamePageState extends State<GamePage> {
 
   void _onMove(Move move, {bool? viaDragAndDrop}) {
     if (_game.play(move)) {
+      _resultDismissed = false;
       setState(_syncBoard);
       final sound = BoardSound.forSan(
         _game.sans.last,
@@ -293,7 +296,12 @@ class _GamePageState extends State<GamePage> {
 
   void _restart() {
     _game.restart();
+    _resultDismissed = false;
     setState(_syncBoard);
+  }
+
+  void _dismissResult() {
+    setState(() => _resultDismissed = true);
   }
 
   @override
@@ -316,8 +324,10 @@ class _GamePageState extends State<GamePage> {
 
     return Scaffold(
       body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
+        child: Stack(
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
             // The board takes the full width, but never more than the height
             // left over by the bars around it, so the screen fits any phone.
             const chromeHeight = 232.0;
@@ -343,7 +353,19 @@ class _GamePageState extends State<GamePage> {
                 const Spacer(),
               ],
             );
-          },
+              },
+            ),
+            if (_game.isGameOver && !_resultDismissed)
+              ResultOverlay(
+                winner: _game.winner,
+                reason: _game.isCheckmate
+                    ? 'Checkmate'
+                    : (_game.isStalemate ? 'Stalemate' : 'Draw'),
+                onRematch: _restart,
+                onDismiss: _dismissResult,
+                onMenu: () => Navigator.of(context).pop(),
+              ),
+          ],
         ),
       ),
     );
@@ -465,6 +487,193 @@ class _GamePageState extends State<GamePage> {
                 );
               },
             ),
+    );
+  }
+}
+
+/// The end-of-game window, in the home page's design language. Because the
+/// two players sit opposite each other, it is a pair of cards: one at each
+/// end of the phone, each readable from that player's side — the winner
+/// gets the WIN card, the loser the LOSE card, and a draw gives both the
+/// DRAW handshake.
+class ResultOverlay extends StatefulWidget {
+  const ResultOverlay({
+    super.key,
+    required this.winner,
+    required this.reason,
+    required this.onRematch,
+    required this.onDismiss,
+    required this.onMenu,
+  });
+
+  /// The winning side, or null when the game was drawn.
+  final Side? winner;
+
+  /// How the game ended: 'Checkmate', 'Stalemate' or 'Draw'.
+  final String reason;
+
+  final VoidCallback onRematch;
+  final VoidCallback onDismiss;
+  final VoidCallback onMenu;
+
+  @override
+  State<ResultOverlay> createState() => _ResultOverlayState();
+}
+
+class _ResultOverlayState extends State<ResultOverlay>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 260),
+    )..forward();
+    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeOut);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _animation,
+      child: Container(
+        color: _background.withValues(alpha: 0.86),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: ScaleTransition(
+          scale: Tween<double>(begin: 0.94, end: 1).animate(_animation),
+          child: Column(
+            children: [
+              RotatedBox(
+                quarterTurns: 2,
+                child: _ResultCard(
+                  side: Side.black,
+                  winner: widget.winner,
+                  reason: widget.reason,
+                  onRematch: widget.onRematch,
+                  onDismiss: widget.onDismiss,
+                  onMenu: widget.onMenu,
+                ),
+              ),
+              const Spacer(),
+              _ResultCard(
+                side: Side.white,
+                winner: widget.winner,
+                reason: widget.reason,
+                onRematch: widget.onRematch,
+                onDismiss: widget.onDismiss,
+                onMenu: widget.onMenu,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One player's result card. Wins and draws use the home card's green;
+/// the losing card stays dark, with its line-art icon tinted light so it
+/// reads on the dark surface (the winning icons keep their original black
+/// line art, which sits perfectly on the green).
+class _ResultCard extends StatelessWidget {
+  const _ResultCard({
+    required this.side,
+    required this.winner,
+    required this.reason,
+    required this.onRematch,
+    required this.onDismiss,
+    required this.onMenu,
+  });
+
+  final Side side;
+  final Side? winner;
+  final String reason;
+  final VoidCallback onRematch;
+  final VoidCallback onDismiss;
+  final VoidCallback onMenu;
+
+  bool get _isDraw => winner == null;
+  bool get _isWin => winner == side;
+  bool get _celebrated => _isDraw || _isWin;
+
+  String get _asset => _isDraw
+      ? 'assets/draw.png'
+      : (_isWin ? 'assets/win.png' : 'assets/lose.png');
+
+  String get _title => _isDraw ? 'Draw' : (_isWin ? 'You win!' : 'You lose');
+
+  @override
+  Widget build(BuildContext context) {
+    final background = _celebrated ? _accent : _surface2;
+    final foreground = _celebrated ? _onAccent : _ink;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(28),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Image.asset(
+            _asset,
+            height: 104,
+            color: _celebrated ? null : _ink,
+            colorBlendMode: _celebrated ? null : BlendMode.srcIn,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            _title,
+            style: TextStyle(
+              color: foreground,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          Text(
+            '${side == Side.white ? 'White' : 'Black'} · $reason',
+            style: TextStyle(
+              color: foreground.withValues(alpha: 0.75),
+              fontSize: 14,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              FilledButton(
+                onPressed: onRematch,
+                style: FilledButton.styleFrom(
+                  backgroundColor: _celebrated ? _onAccent : _accent,
+                  foregroundColor: _celebrated ? _accent : _onAccent,
+                ),
+                child: const Text('Rematch'),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: onDismiss,
+                style: TextButton.styleFrom(foregroundColor: foreground),
+                child: const Text('View board'),
+              ),
+              TextButton(
+                onPressed: onMenu,
+                style: TextButton.styleFrom(foregroundColor: foreground),
+                child: const Text('Menu'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

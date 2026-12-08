@@ -32,6 +32,14 @@ class LocalGame {
   bool get isStalemate => _position.isStalemate;
   bool get isGameOver => _position.isGameOver;
 
+  /// The winning side once the game is decided, or null for a draw or
+  /// while the game is still running.
+  Side? get winner => _position.isCheckmate ? _position.turn.opposite : null;
+
+  /// True when the game ended without a winner (stalemate, or another
+  /// drawn ending such as insufficient material).
+  bool get isDraw => _position.isGameOver && !_position.isCheckmate;
+
   /// Plays [move] if it is legal in the current position.
   ///
   /// Returns true when the move was played. Illegal moves change nothing.
