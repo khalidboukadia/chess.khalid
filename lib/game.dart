@@ -11,6 +11,24 @@ class LocalGame {
   /// Starts a game from an arbitrary legal position (used by tests).
   LocalGame.fromPosition(Position position) : _position = position;
 
+  /// Rebuilds a game by replaying UCI moves from the start position,
+  /// stopping at the first illegal one (a saved game always replays fully).
+  factory LocalGame.fromMoves(Iterable<String> ucis) {
+    final game = LocalGame();
+    for (final uci in ucis) {
+      final Move move;
+      try {
+        move = NormalMove.fromUci(uci);
+      } catch (_) {
+        break;
+      }
+      if (!game.play(move)) {
+        break;
+      }
+    }
+    return game;
+  }
+
   Position _position;
   final List<Position> _previousPositions = <Position>[];
   final List<Move> _moves = <Move>[];
@@ -23,6 +41,10 @@ class LocalGame {
 
   /// SAN notation of every move played so far, in order.
   List<String> get sans => List<String>.unmodifiable(_sans);
+
+  /// UCI notation of every move played so far, in order (for saving).
+  List<String> get movesUci =>
+      List<String>.unmodifiable(_moves.map((m) => m.uci));
 
   bool get canUndo => _previousPositions.isNotEmpty;
 

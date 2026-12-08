@@ -45,6 +45,27 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        // Saved-game storage for the "matewave/storage" channel: one JSON
+        // string in SharedPreferences, fully offline.
+        val prefs = getSharedPreferences("matewave", MODE_PRIVATE)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "matewave/storage")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "save" -> {
+                        prefs.edit()
+                            .putString("saved_game", call.arguments as? String)
+                            .apply()
+                        result.success(null)
+                    }
+                    "load" -> result.success(prefs.getString("saved_game", null))
+                    "clear" -> {
+                        prefs.edit().remove("saved_game").apply()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
     }
 
     override fun onDestroy() {

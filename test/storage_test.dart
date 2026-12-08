@@ -1,0 +1,26 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:matewave/storage.dart';
+
+void main() {
+  group('SavedGame', () {
+    test('encode/decode round-trips', () {
+      final saved = SavedGame(
+        movesUci: const ['e2e4', 'e7e5', 'g1f3'],
+        savedAt: DateTime(2026, 12, 8, 19, 30),
+      );
+      final back = SavedGame.decode(saved.encode());
+      expect(back, isNotNull);
+      expect(back!.movesUci, saved.movesUci);
+      expect(back.savedAt, saved.savedAt);
+      expect(back.moveCount, 3);
+      expect(back.toGame().sans, ['e4', 'e5', 'Nf3']);
+    });
+
+    test('decode rejects empty or corrupt data', () {
+      expect(SavedGame.decode(null), isNull);
+      expect(SavedGame.decode(''), isNull);
+      expect(SavedGame.decode('not json'), isNull);
+      expect(SavedGame.decode('{"moves":[],"savedAt":"2026-12-08"}'), isNull);
+    });
+  });
+}

@@ -34,3 +34,4 @@ flutter:
     - assets/win.png
     - assets/lose.png
     - assets/draw.png
+    - assets/save.png

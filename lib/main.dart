@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'game.dart';
 import 'sound.dart';
+import 'storage.dart';
 
 // The Matewave palette, carried over from the previous (Kotlin) app so the
 // Flutter version keeps the same visual identity.
@@ -46,9 +47,44 @@ class MatewaveApp extends StatelessWidget {
 
 /// Home: the app's single elegant card, in the old menu's design language —
 /// knight badge, green card, a black king turned to face the other player
-/// and a white knight facing this one.
-class HomePage extends StatelessWidget {
+/// and a white knight facing this one. When an unfinished game has been
+/// saved, a quiet resume card appears under it.
+class HomePage extends StatefulWidget {
   const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  SavedGame? _saved;
+
+  @override
+  void initState() {
+    super.initState();
+    _refreshSaved();
+  }
+
+  Future<void> _refreshSaved() async {
+    final saved = await GameStorage.load();
+    if (mounted) {
+      setState(() => _saved = saved);
+    }
+  }
+
+  Future<void> _openGame({List<String>? resumeMoves}) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => GamePage(resumeMoves: resumeMoves),
+      ),
+    );
+    _refreshSaved();
+  }
+
+  Future<void> _discardSaved() async {
+    await GameStorage.clear();
+    _refreshSaved();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -84,15 +120,15 @@ class HomePage extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 28),
-              _LocalChessCard(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const GamePage(),
-                    ),
-                  );
-                },
-              ),
+              _LocalChessCard(onTap: () => _openGame()),
+              if (_saved != null) ...[
+                const SizedBox(height: 14),
+                _SavedGameCard(
+                  saved: _saved!,
+                  onResume: () => _openGame(resumeMoves: _saved!.movesUci),
+                  onDelete: _discardSaved,
+                ),
+              ],
               const Spacer(),
               TextButton(
                 onPressed: () => showLicensePage(
@@ -216,27 +252,114 @@ class _LocalChessCardState extends State<_LocalChessCard> {
   }
 }
 
+/// The saved-game card shown on the home page when an unfinished game is
+/// stored on the phone: tap to resume it, or discard it with the trash icon.
+class _SavedGameCard extends StatelessWidget {
+  const _SavedGameCard({
+    required this.saved,
+    required this.onResume,
+    required this.onDelete,
+  });
+
+  final SavedGame saved;
+  final VoidCallback onResume;
+  final VoidCallback onDelete;
+
+  String get _when {
+    final t = saved.savedAt;
+    final hh = t.hour.toString().padLeft(2, '0');
+    final mm = t.minute.toString().padLeft(2, '0');
+    return '${t.day}/${t.month} · $hh:$mm';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _surface1,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onResume,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          child: Row(
+            children: [
+              Image.asset(
+                'assets/save.png',
+                width: 40,
+                height: 40,
+                color: _accent,
+                colorBlendMode: BlendMode.srcIn,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Saved game',
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '${saved.moveCount} moves · $_when',
+                      style: TextStyle(
+                        color: _ink.withValues(alpha: 0.55),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Text(
+                'Resume',
+                style: TextStyle(color: _accent, fontWeight: FontWeight.w600),
+              ),
+              IconButton(
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline, size: 20),
+                color: _ink.withValues(alpha: 0.55),
+                tooltip: 'Discard saved game',
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// The chess screen: Lichess' Chessground board ruled by dartchess, two
 /// players on one phone. The board itself never flips — White is always at
 /// the bottom — while each side's pieces are turned to face their own
 /// player. Each end of the phone has that player's own bar, readable from
 /// their side, with undo and restart.
 class GamePage extends StatefulWidget {
-  const GamePage({super.key});
+  const GamePage({super.key, this.resumeMoves});
+
+  /// UCI moves of a saved game to resume, or null for a fresh game.
+  final List<String>? resumeMoves;
 
   @override
   State<GamePage> createState() => _GamePageState();
 }
 
 class _GamePageState extends State<GamePage> {
-  final LocalGame _game = LocalGame();
+  late final LocalGame _game;
   late final ChessboardController _controller;
   final ScrollController _historyController = ScrollController();
   bool _resultDismissed = false;
+  bool _showSavePrompt = false;
 
   @override
   void initState() {
     super.initState();
+    _game = widget.resumeMoves == null
+        ? LocalGame()
+        : LocalGame.fromMoves(widget.resumeMoves!);
     _controller = ChessboardController(game: _buildGameData());
   }
 
@@ -283,6 +406,28 @@ class _GamePageState extends State<GamePage> {
       if (sound != null) {
         BoardSound.play(sound);
       }
+      if (_game.isGameOver && widget.resumeMoves != null) {
+        // A resumed game that reached its end is consumed.
+        GameStorage.clear();
+      }
+    }
+  }
+
+  /// Leaving mid-game asks first: save it, or go without saving. With no
+  /// moves played (or the game already over) there is nothing to save and
+  /// the menu opens straight away.
+  void _onMenuPressed() {
+    if (_game.sans.isEmpty || _game.isGameOver) {
+      Navigator.of(context).pop();
+    } else {
+      setState(() => _showSavePrompt = true);
+    }
+  }
+
+  Future<void> _saveAndExit() async {
+    await GameStorage.save(_game);
+    if (mounted) {
+      Navigator.of(context).pop();
     }
   }
 
@@ -365,6 +510,13 @@ class _GamePageState extends State<GamePage> {
                 onDismiss: _dismissResult,
                 onMenu: () => Navigator.of(context).pop(),
               ),
+            if (_showSavePrompt)
+              SavePromptOverlay(
+                moveCount: _game.sans.length,
+                onSave: _saveAndExit,
+                onDiscard: () => Navigator.of(context).pop(),
+                onCancel: () => setState(() => _showSavePrompt = false),
+              ),
           ],
         ),
       ),
@@ -375,7 +527,7 @@ class _GamePageState extends State<GamePage> {
     return Row(
       children: [
         TextButton.icon(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _onMenuPressed,
           icon: const Icon(Icons.arrow_back, size: 18),
           label: const Text('Menu'),
           style: TextButton.styleFrom(foregroundColor: _ink),
@@ -673,6 +825,88 @@ class _ResultCard extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// The save prompt shown when leaving an unfinished game, in the same
+/// green-card language as the home page and the result window: save the
+/// game for later, leave without saving, or keep playing.
+class SavePromptOverlay extends StatelessWidget {
+  const SavePromptOverlay({
+    super.key,
+    required this.moveCount,
+    required this.onSave,
+    required this.onDiscard,
+    required this.onCancel,
+  });
+
+  final int moveCount;
+  final VoidCallback onSave;
+  final VoidCallback onDiscard;
+  final VoidCallback onCancel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _background.withValues(alpha: 0.86),
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+        decoration: BoxDecoration(
+          color: _accent,
+          borderRadius: BorderRadius.circular(28),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/save.png', height: 96),
+            const SizedBox(height: 8),
+            const Text(
+              'Save this game?',
+              style: TextStyle(
+                color: _onAccent,
+                fontSize: 24,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            Text(
+              '$moveCount moves played',
+              style: TextStyle(
+                color: _onAccent.withValues(alpha: 0.75),
+                fontSize: 14,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FilledButton(
+                  onPressed: onSave,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _onAccent,
+                    foregroundColor: _accent,
+                  ),
+                  child: const Text('Save'),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: onDiscard,
+                  style: TextButton.styleFrom(foregroundColor: _onAccent),
+                  child: const Text("Don't save"),
+                ),
+                TextButton(
+                  onPressed: onCancel,
+                  style: TextButton.styleFrom(foregroundColor: _onAccent),
+                  child: const Text('Keep playing'),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

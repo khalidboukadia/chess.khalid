@@ -49,6 +49,18 @@ void main() {
       expect(game.turn, Side.white);
     });
 
+    test('a game round-trips through its UCI move list (saving)', () {
+      final game = LocalGame();
+      for (final m in ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5']) {
+        expect(game.play(uci(m)), isTrue, reason: m);
+      }
+      expect(game.movesUci, ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5']);
+      final rebuilt = LocalGame.fromMoves(game.movesUci);
+      expect(rebuilt.position.fen, game.position.fen);
+      expect(rebuilt.sans, game.sans);
+      expect(rebuilt.movesUci, game.movesUci);
+    });
+
     test('restart clears the whole game', () {
       final game = LocalGame();
       game.play(uci('d2d4'));
