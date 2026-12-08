@@ -215,9 +215,10 @@ class _LocalChessCardState extends State<_LocalChessCard> {
 }
 
 /// The chess screen: Lichess' Chessground board ruled by dartchess, two
-/// players on one phone. The board turns to face whoever is to move, and
-/// each end of the phone has that player's own bar, readable from their
-/// side, with undo and restart.
+/// players on one phone. The board itself never flips — White is always at
+/// the bottom — while each side's pieces are turned to face their own
+/// player. Each end of the phone has that player's own bar, readable from
+/// their side, with undo and restart.
 class GamePage extends StatefulWidget {
   const GamePage({super.key});
 
@@ -299,7 +300,10 @@ class _GamePageState extends State<GamePage> {
       animationDuration: Duration(milliseconds: 200),
     );
 
-    final orientation = _game.turn;
+    // The board never flips: White always plays from the bottom, Black from
+    // the top, and each side's pieces are turned to face their own player
+    // (PieceOrientationBehavior.opponentUpsideDown in the settings above).
+    const orientation = Side.white;
     final topSide = orientation.opposite;
 
     return Scaffold(
