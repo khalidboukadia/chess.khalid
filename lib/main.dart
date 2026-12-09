@@ -1802,14 +1802,14 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           style: TextStyle(color: _ink.withValues(alpha: 0.7), fontSize: 12),
         ),
         const SizedBox(width: 8),
-        IconButton(
+        TextButton.icon(
           onPressed: _isOver ? null : _confirmResign,
-          icon: const Icon(Icons.flag_outlined, size: 26),
-          color: _ink,
-          tooltip: tr('resign'),
-          style: IconButton.styleFrom(
+          icon: const Icon(Icons.flag_outlined, size: 22),
+          label: Text(tr('resign')),
+          style: TextButton.styleFrom(
+            foregroundColor: _ink,
             backgroundColor: _surface2,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -2332,7 +2332,7 @@ class _AiGamePageState extends State<AiGamePage> {
           children: [
             LayoutBuilder(
               builder: (context, constraints) {
-                const chromeHeight = 232.0;
+                const chromeHeight = 196.0;
                 final boardSize = math.min(
                   constraints.maxWidth,
                   math.max(0.0, constraints.maxHeight - chromeHeight),
@@ -2350,7 +2350,6 @@ class _AiGamePageState extends State<AiGamePage> {
                       onMove: _onMove,
                     ),
                     _bar(_human, isEngine: false),
-                    _statusLine(),
                     _historyStrip(),
                     const Spacer(),
                   ],
@@ -2392,14 +2391,14 @@ class _AiGamePageState extends State<AiGamePage> {
           style: TextStyle(color: _ink.withValues(alpha: 0.6), fontSize: 13),
         ),
         const SizedBox(width: 4),
-        IconButton(
+        TextButton.icon(
           onPressed: _isOver ? null : _confirmResign,
-          icon: const Icon(Icons.flag_outlined, size: 26),
-          color: _ink,
-          tooltip: tr('resign'),
-          style: IconButton.styleFrom(
+          icon: const Icon(Icons.flag_outlined, size: 22),
+          label: Text(tr('resign')),
+          style: TextButton.styleFrom(
+            foregroundColor: _ink,
             backgroundColor: _surface2,
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(12),
             ),
@@ -2455,31 +2454,6 @@ class _AiGamePageState extends State<AiGamePage> {
             ),
           ],
         ],
-      ),
-    );
-  }
-
-  Widget _statusLine() {
-    final String text;
-    if (_isOver) {
-      text =
-          _game.isGameOver
-              ? localStatus(_game)
-              : (_winner == _human ? tr('youWin') : tr('youLose'));
-    } else if (_thinking) {
-      text = tr('aiThinking');
-    } else {
-      text = tr('yourTurn');
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: _accent,
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-        ),
       ),
     );
   }
