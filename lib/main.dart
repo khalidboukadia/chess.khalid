@@ -554,12 +554,15 @@ class _GamePageState extends State<GamePage> {
     if (_game.play(move)) {
       _resultDismissed = false;
       setState(_syncBoard);
-      final sound = BoardSound.forSan(
-        _game.sans.last,
-        gameOver: _game.isGameOver,
-      );
-      if (sound != null) {
-        BoardSound.play(sound);
+      if (_game.isGameOver) {
+        BoardSound.play(
+          BoardSound.endSound(winner: _game.winner, perspective: null),
+        );
+      } else {
+        final sound = BoardSound.forSan(_game.sans.last);
+        if (sound != null) {
+          BoardSound.play(sound);
+        }
       }
       if (_game.isGameOver && widget.resumeMoves != null) {
         // A resumed game that reached its end is consumed.
@@ -1603,10 +1606,13 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     if (_game.sans.isEmpty) {
       return;
     }
-    final sound = BoardSound.forSan(
-      _game.sans.last,
-      gameOver: _game.isGameOver,
-    );
+    if (_game.isGameOver) {
+      BoardSound.play(
+        BoardSound.endSound(winner: _game.winner, perspective: _mySide),
+      );
+      return;
+    }
+    final sound = BoardSound.forSan(_game.sans.last);
     if (sound != null) {
       BoardSound.play(sound);
     }
@@ -1644,6 +1650,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             }
           case ResignMessage():
             setState(() => _resignedBy = _peerSide);
+            BoardSound.play(
+              BoardSound.endSound(winner: _winner, perspective: _mySide),
+            );
           case RestartMessage():
             setState(() {
               _game = LocalGame();
@@ -1679,6 +1688,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     }
     _bridge.send(const ResignMessage());
     setState(() => _resignedBy = _mySide);
+    BoardSound.play(BoardSound.endSound(winner: _winner, perspective: _mySide));
   }
 
   void _rematch() {
@@ -2189,10 +2199,13 @@ class _AiGamePageState extends State<AiGamePage> {
     if (_game.sans.isEmpty) {
       return;
     }
-    final sound = BoardSound.forSan(
-      _game.sans.last,
-      gameOver: _game.isGameOver,
-    );
+    if (_game.isGameOver) {
+      BoardSound.play(
+        BoardSound.endSound(winner: _game.winner, perspective: _human),
+      );
+      return;
+    }
+    final sound = BoardSound.forSan(_game.sans.last);
     if (sound != null) {
       BoardSound.play(sound);
     }
@@ -2300,6 +2313,9 @@ class _AiGamePageState extends State<AiGamePage> {
       return;
     }
     setState(() => _resigned = true);
+    BoardSound.play(
+      BoardSound.endSound(winner: _engineSide, perspective: _human),
+    );
   }
 
   @override

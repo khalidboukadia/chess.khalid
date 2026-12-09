@@ -161,7 +161,7 @@ class MainActivity : FlutterActivity() {
             .setAudioAttributes(attributes)
             .build()
         soundPool = pool
-        for (name in listOf("move", "capture", "end")) {
+        for (name in listOf("move", "capture", "win", "lose", "draw")) {
             assets.openFd("sounds/$name.mp3").use { fd ->
                 soundIds[name] = pool.load(fd, 1)
             }

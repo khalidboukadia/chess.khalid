@@ -1,36 +1,61 @@
+import 'package:dartchess/dartchess.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matewave/sound.dart';
 
 void main() {
-  group('BoardSound.forSan (Lichess standard set)', () {
+  group('BoardSound.forSan (Lichess standard set, non-final moves)', () {
     test('a quiet move plays the move sound', () {
-      expect(BoardSound.forSan('e4', gameOver: false), 'move');
-      expect(BoardSound.forSan('Nf3', gameOver: false), 'move');
+      expect(BoardSound.forSan('e4'), 'move');
+      expect(BoardSound.forSan('Nf3'), 'move');
     });
 
     test('castling plays the move sound (no dedicated file in the set)', () {
-      expect(BoardSound.forSan('O-O', gameOver: false), 'move');
-      expect(BoardSound.forSan('O-O-O', gameOver: false), 'move');
+      expect(BoardSound.forSan('O-O'), 'move');
+      expect(BoardSound.forSan('O-O-O'), 'move');
     });
 
     test('a capture plays the capture sound', () {
-      expect(BoardSound.forSan('exd5', gameOver: false), 'capture');
-      expect(BoardSound.forSan('Nxe5', gameOver: false), 'capture');
+      expect(BoardSound.forSan('exd5'), 'capture');
+      expect(BoardSound.forSan('Nxe5'), 'capture');
     });
 
     test('promotion plays as a move, capture-promotion as a capture', () {
-      expect(BoardSound.forSan('e8=Q', gameOver: false), 'move');
-      expect(BoardSound.forSan('exd8=Q', gameOver: false), 'capture');
+      expect(BoardSound.forSan('e8=Q'), 'move');
+      expect(BoardSound.forSan('exd8=Q'), 'capture');
     });
 
     test('check is silent, exactly as the set aliases it to Silence', () {
-      expect(BoardSound.forSan('Qxf7+', gameOver: false), isNull);
-      expect(BoardSound.forSan('Bb5+', gameOver: false), isNull);
+      expect(BoardSound.forSan('Qxf7+'), isNull);
+      expect(BoardSound.forSan('Bb5+'), isNull);
+    });
+  });
+
+  group('BoardSound.endSound (owner-picked win/lose/draw set)', () {
+    test('a draw for everyone', () {
+      expect(
+        BoardSound.endSound(winner: null, perspective: Side.white),
+        'draw',
+      );
+      expect(BoardSound.endSound(winner: null, perspective: null), 'draw');
     });
 
-    test('any game-ending move plays the end (generic notify) sound', () {
-      expect(BoardSound.forSan('Qh4#', gameOver: true), 'end');
-      expect(BoardSound.forSan('Kg1', gameOver: true), 'end');
+    test('local mode has no perspective: a decisive end plays win', () {
+      expect(BoardSound.endSound(winner: Side.black, perspective: null), 'win');
+    });
+
+    test('win and lose follow the perspective side', () {
+      expect(
+        BoardSound.endSound(winner: Side.white, perspective: Side.white),
+        'win',
+      );
+      expect(
+        BoardSound.endSound(winner: Side.black, perspective: Side.white),
+        'lose',
+      );
+      expect(
+        BoardSound.endSound(winner: Side.white, perspective: Side.black),
+        'lose',
+      );
     });
   });
 }
