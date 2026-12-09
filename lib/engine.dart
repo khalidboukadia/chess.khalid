@@ -732,3 +732,22 @@ String? bestMoveUciForFen((String, int) input) {
   }
   return (pick.move.uci, pick.score);
 }
+
+/// Isolate entry for LIVE move classification: same shape as
+/// [analyzeFen], but at the Hard play level's strength (depth 3), so a
+/// verdict on the move just played lands about a second later instead
+/// of several. The post-game review keeps the expert [analyzeFen].
+(String, int) analyzeFenLive(String fen) {
+  final position = Chess.fromSetup(Setup.parseFen(fen));
+  if (position.isCheckmate) {
+    return ('', -100000);
+  }
+  if (position.isGameOver) {
+    return ('', 0);
+  }
+  final pick = ChessEngine().bestMove(position, AiLevel.hard);
+  if (pick == null) {
+    return ('', 0);
+  }
+  return (pick.move.uci, pick.score);
+}

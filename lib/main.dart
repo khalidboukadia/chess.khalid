@@ -520,10 +520,39 @@ class _GamePageState extends State<GamePage> {
     });
   }
 
+  Map<Square, Annotation> _liveAnnotations = const {};
+  int _liveToken = 0;
+
+  /// Live analysis: a moment after a move, the engine grades it and
+  /// the badge (!!, ?, ...) appears on its landing square. Runs in an
+  /// isolate so play never waits; a token drops verdicts that arrive
+  /// after the game has moved on (undo, restart, a faster next move).
+  void _classifyLastMove(String fenBefore, String uci, String fenAfter) {
+    final token = ++_liveToken;
+    final sansCount = _game.sans.length;
+    classifyPlayedMove(fenBefore: fenBefore, uci: uci, fenAfter: fenAfter)
+        .then((verdict) {
+          if (!mounted ||
+              token != _liveToken ||
+              _game.sans.length != sansCount) {
+            return;
+          }
+          setState(() => _liveAnnotations = liveAnnotation(verdict));
+        })
+        .catchError((Object _) {});
+  }
+
+  void _clearLive() {
+    _liveToken++;
+    _liveAnnotations = const {};
+  }
+
   void _onMove(Move move, {bool? viaDragAndDrop}) {
+    final fenBefore = _game.position.fen;
     if (_game.play(move)) {
       _resultDismissed = false;
       setState(_syncBoard);
+      _classifyLastMove(fenBefore, move.uci, _game.position.fen);
       if (_game.isGameOver) {
         BoardSound.play(
           BoardSound.endSound(winner: _game.winner, perspective: null),
@@ -564,12 +593,14 @@ class _GamePageState extends State<GamePage> {
       return;
     }
     _game.undo();
+    _clearLive();
     setState(_syncBoard);
   }
 
   void _restart() {
     _game.restart();
     _resultDismissed = false;
+    _clearLive();
     setState(_syncBoard);
   }
 
@@ -619,6 +650,7 @@ class _GamePageState extends State<GamePage> {
                       settings: settings,
                       orientation: orientation,
                       onMove: _onMove,
+                      annotations: _liveAnnotations,
                     ),
                     _playerBar(orientation, rotated: false),
                     _historyStrip(),
@@ -1567,6 +1599,33 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     });
   }
 
+  Map<Square, Annotation> _liveAnnotations = const {};
+  int _liveToken = 0;
+
+  /// Live analysis: a moment after a move, the engine grades it and
+  /// the badge (!!, ?, ...) appears on its landing square. Runs in an
+  /// isolate so play never waits; a token drops verdicts that arrive
+  /// after the game has moved on (undo, restart, a faster next move).
+  void _classifyLastMove(String fenBefore, String uci, String fenAfter) {
+    final token = ++_liveToken;
+    final sansCount = _game.sans.length;
+    classifyPlayedMove(fenBefore: fenBefore, uci: uci, fenAfter: fenAfter)
+        .then((verdict) {
+          if (!mounted ||
+              token != _liveToken ||
+              _game.sans.length != sansCount) {
+            return;
+          }
+          setState(() => _liveAnnotations = liveAnnotation(verdict));
+        })
+        .catchError((Object _) {});
+  }
+
+  void _clearLive() {
+    _liveToken++;
+    _liveAnnotations = const {};
+  }
+
   void _playSound() {
     if (_game.sans.isEmpty) {
       return;
@@ -1587,10 +1646,12 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     if (_isOver || _game.turn != _mySide) {
       return;
     }
+    final fenBefore = _game.position.fen;
     if (_game.play(move)) {
       _resultDismissed = false;
       setState(_syncBoard);
       _playSound();
+      _classifyLastMove(fenBefore, move.uci, _game.position.fen);
       _bridge.send(MovesMessage(_game.movesUci));
     }
   }
@@ -1619,6 +1680,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               BoardSound.endSound(winner: _winner, perspective: _mySide),
             );
           case RestartMessage():
+            _clearLive();
             setState(() {
               _game = LocalGame();
               _resignedBy = null;
@@ -1697,6 +1759,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   void _rematch() {
     _bridge.send(const RestartMessage());
+    _clearLive();
     setState(() {
       _game = LocalGame();
       _resignedBy = null;
@@ -1744,6 +1807,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                       settings: settings,
                       orientation: _mySide,
                       onMove: _onMove,
+                      annotations: _liveAnnotations,
                     ),
                     _bar(_mySide, you: true),
                     _historyStrip(),
@@ -2192,6 +2256,33 @@ class _AiGamePageState extends State<AiGamePage> {
     });
   }
 
+  Map<Square, Annotation> _liveAnnotations = const {};
+  int _liveToken = 0;
+
+  /// Live analysis: a moment after a move, the engine grades it and
+  /// the badge (!!, ?, ...) appears on its landing square. Runs in an
+  /// isolate so play never waits; a token drops verdicts that arrive
+  /// after the game has moved on (undo, restart, a faster next move).
+  void _classifyLastMove(String fenBefore, String uci, String fenAfter) {
+    final token = ++_liveToken;
+    final sansCount = _game.sans.length;
+    classifyPlayedMove(fenBefore: fenBefore, uci: uci, fenAfter: fenAfter)
+        .then((verdict) {
+          if (!mounted ||
+              token != _liveToken ||
+              _game.sans.length != sansCount) {
+            return;
+          }
+          setState(() => _liveAnnotations = liveAnnotation(verdict));
+        })
+        .catchError((Object _) {});
+  }
+
+  void _clearLive() {
+    _liveToken++;
+    _liveAnnotations = const {};
+  }
+
   void _playSound() {
     if (_game.sans.isEmpty) {
       return;
@@ -2212,10 +2303,12 @@ class _AiGamePageState extends State<AiGamePage> {
     if (_isOver || _thinking || _game.turn != _human) {
       return;
     }
+    final fenBefore = _game.position.fen;
     if (_game.play(move)) {
       _resultDismissed = false;
       setState(_syncBoard);
       _playSound();
+      _classifyLastMove(fenBefore, move.uci, _game.position.fen);
       if (!_game.isGameOver) {
         _engineTurn();
       }
@@ -2268,8 +2361,10 @@ class _AiGamePageState extends State<AiGamePage> {
       return;
     }
     final move = NormalMove.fromUci(uci);
+    final fenBefore = _game.position.fen;
     if (_game.play(move)) {
       _playSound();
+      _classifyLastMove(fenBefore, move.uci, _game.position.fen);
     }
     setState(() {
       _thinking = false;
@@ -2289,6 +2384,7 @@ class _AiGamePageState extends State<AiGamePage> {
     }
     _resigned = false;
     _resultDismissed = false;
+    _clearLive();
     setState(_syncBoard);
     if (_game.turn == _engineSide && !_game.isGameOver) {
       _engineTurn();
@@ -2299,6 +2395,7 @@ class _AiGamePageState extends State<AiGamePage> {
     _game.restart();
     _resigned = false;
     _resultDismissed = false;
+    _clearLive();
     setState(_syncBoard);
     if (_game.turn == _engineSide) {
       _engineTurn();
@@ -2383,6 +2480,7 @@ class _AiGamePageState extends State<AiGamePage> {
                       settings: settings,
                       orientation: _human,
                       onMove: _onMove,
+                      annotations: _liveAnnotations,
                     ),
                     _bar(_human, isEngine: false),
                     _historyStrip(),

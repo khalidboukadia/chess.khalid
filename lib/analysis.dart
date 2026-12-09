@@ -142,7 +142,12 @@ bool isSacrifice(Position before, Move move) {
   if (move is! NormalMove) {
     return false;
   }
-  final after = before.play(move);
+  final Position after;
+  try {
+    after = before.play(move);
+  } on PlayException {
+    return false;
+  }
   final dest = move.to;
   final piece = after.board.pieceAt(dest);
   if (piece == null || piece.color != before.turn) {
@@ -946,3 +951,50 @@ class _AnalysisPageState extends State<AnalysisPage> {
     );
   }
 }
+
+/// A live verdict on the move just played: its class and the square it
+/// landed on (where the badge is drawn).
+class LiveVerdict {
+  const LiveVerdict(this.cls, this.dest);
+  final MoveClass cls;
+  final Square dest;
+}
+
+/// Classifies the move that took the game from [fenBefore] to
+/// [fenAfter], at live strength ([analyzeFenLive]). Runs in an isolate
+/// so the board never waits for it; the verdict simply arrives a
+/// moment after the move.
+Future<LiveVerdict> classifyPlayedMove({
+  required String fenBefore,
+  required String uci,
+  required String fenAfter,
+}) async {
+  (String, int) before;
+  (String, int) after;
+  try {
+    before = await compute(analyzeFenLive, fenBefore);
+    after = await compute(analyzeFenLive, fenAfter);
+  } catch (_) {
+    before = analyzeFenLive(fenBefore);
+    after = analyzeFenLive(fenAfter);
+  }
+  final position = Chess.fromSetup(Setup.parseFen(fenBefore));
+  final move = NormalMove.fromUci(uci);
+  return LiveVerdict(
+    classifyMove(
+      winBefore: winPercent(before.$2),
+      winAfter: winPercent(-after.$2),
+      isBest: before.$1 == uci,
+      isSacrifice: isSacrifice(position, move),
+    ),
+    move.to,
+  );
+}
+
+/// The board badge for a live verdict, in the class colour.
+Map<Square, Annotation> liveAnnotation(LiveVerdict verdict) => {
+  verdict.dest: Annotation(
+    symbol: classGlyph(verdict.cls),
+    color: classColor(verdict.cls),
+  ),
+};

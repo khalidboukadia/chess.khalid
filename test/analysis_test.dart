@@ -4,6 +4,7 @@ import 'package:matewave/analysis.dart';
 import 'package:matewave/engine.dart';
 
 void main() {
+  liveTests();
   group('winPercent (Lichess conversion)', () {
     test('an equal score is 50%', () {
       expect(winPercent(0), closeTo(50, 0.01));
@@ -145,6 +146,34 @@ void main() {
       expect(formatEval(99999), 'M1');
       expect(formatEval(-36), '-0.4');
       expect(formatEval(120), '+1.2');
+    });
+  });
+}
+
+void liveTests() {
+  group('classifyPlayedMove (live strength)', () {
+    test('Nf6 walking into mate is a blunder on f6', () async {
+      final verdict = await classifyPlayedMove(
+        fenBefore:
+            'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 3 3',
+        uci: 'g8f6',
+        fenAfter:
+            'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4',
+      );
+      expect(verdict.cls, MoveClass.blunder);
+      expect(verdict.dest, Square.f6);
+    });
+
+    test('the mating move is Best on f7', () async {
+      final verdict = await classifyPlayedMove(
+        fenBefore:
+            'r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 0 1',
+        uci: 'h5f7',
+        fenAfter:
+            'r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4',
+      );
+      expect(verdict.cls, MoveClass.best);
+      expect(verdict.dest, Square.f7);
     });
   });
 }
