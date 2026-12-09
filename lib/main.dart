@@ -3,8 +3,10 @@ import 'dart:math' as math;
 
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:material_ui/material_ui.dart';
 
+import 'engine.dart';
 import 'game.dart';
 import 'nearby.dart';
 import 'sound.dart';
@@ -92,75 +94,103 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-          child: Column(
-            children: [
-              const Spacer(),
-              Container(
-                width: 72,
-                height: 72,
-                decoration: const BoxDecoration(
-                  color: _accent,
-                  shape: BoxShape.circle,
-                ),
-                alignment: Alignment.center,
-                child: Image.asset(
-                  'assets/logo_knight.png',
-                  width: 32,
-                  height: 46,
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'matewave',
-                style: TextStyle(
-                  color: _ink,
-                  fontSize: 22,
-                  letterSpacing: -0.4,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(height: 28),
-              _LocalChessCard(onTap: () => _openGame()),
-              const SizedBox(height: 14),
-              _TwoPhonesCard(
-                onTap: () {
-                  Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const LobbyPage(),
+        child: LayoutBuilder(
+          builder:
+              (context, constraints) => SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: IntrinsicHeight(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 16,
+                      ),
+                      child: Column(
+                        children: [
+                          const Spacer(),
+                          Container(
+                            width: 72,
+                            height: 72,
+                            decoration: const BoxDecoration(
+                              color: _accent,
+                              shape: BoxShape.circle,
+                            ),
+                            alignment: Alignment.center,
+                            child: Image.asset(
+                              'assets/logo_knight.png',
+                              width: 32,
+                              height: 46,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          const Text(
+                            'matewave',
+                            style: TextStyle(
+                              color: _ink,
+                              fontSize: 22,
+                              letterSpacing: -0.4,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          _LocalChessCard(onTap: () => _openGame()),
+                          const SizedBox(height: 14),
+                          _TwoPhonesCard(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const LobbyPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 14),
+                          _AiCard(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const AiSetupPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          if (_saved != null) ...[
+                            const SizedBox(height: 14),
+                            _SavedGameCard(
+                              saved: _saved!,
+                              onResume:
+                                  () =>
+                                      _openGame(resumeMoves: _saved!.movesUci),
+                              onDelete: _discardSaved,
+                            ),
+                          ],
+                          const Spacer(),
+                          TextButton(
+                            onPressed:
+                                () => showLicensePage(
+                                  context: context,
+                                  applicationName: 'Matewave',
+                                ),
+                            child: Text(
+                              'Licenses',
+                              style: TextStyle(
+                                color: _ink.withValues(alpha: 0.55),
+                              ),
+                            ),
+                          ),
+                          Text(
+                            _buildLabel,
+                            style: TextStyle(
+                              color: _ink.withValues(alpha: 0.35),
+                              fontSize: 11,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  );
-                },
-              ),
-              if (_saved != null) ...[
-                const SizedBox(height: 14),
-                _SavedGameCard(
-                  saved: _saved!,
-                  onResume: () => _openGame(resumeMoves: _saved!.movesUci),
-                  onDelete: _discardSaved,
-                ),
-              ],
-              const Spacer(),
-              TextButton(
-                onPressed: () => showLicensePage(
-                  context: context,
-                  applicationName: 'Matewave',
-                ),
-                child: Text(
-                  'Licenses',
-                  style: TextStyle(color: _ink.withValues(alpha: 0.55)),
+                  ),
                 ),
               ),
-              Text(
-                _buildLabel,
-                style: TextStyle(
-                  color: _ink.withValues(alpha: 0.35),
-                  fontSize: 11,
-                ),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -248,10 +278,7 @@ class _LocalChessCardState extends State<_LocalChessCard> {
                     SizedBox(height: 6),
                     Text(
                       'Face to face on one screen',
-                      style: TextStyle(
-                        color: Color(0xB30B1610),
-                        fontSize: 15,
-                      ),
+                      style: TextStyle(color: Color(0xB30B1610), fontSize: 15),
                     ),
                   ],
                 ),
@@ -369,9 +396,10 @@ class _GamePageState extends State<GamePage> {
   @override
   void initState() {
     super.initState();
-    _game = widget.resumeMoves == null
-        ? LocalGame()
-        : LocalGame.fromMoves(widget.resumeMoves!);
+    _game =
+        widget.resumeMoves == null
+            ? LocalGame()
+            : LocalGame.fromMoves(widget.resumeMoves!);
     _controller = ChessboardController(game: _buildGameData());
   }
 
@@ -400,9 +428,7 @@ class _GamePageState extends State<GamePage> {
     _controller.updatePosition(_buildGameData());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_historyController.hasClients) {
-        _historyController.jumpTo(
-          _historyController.position.maxScrollExtent,
-        );
+        _historyController.jumpTo(_historyController.position.maxScrollExtent);
       }
     });
   }
@@ -485,39 +511,40 @@ class _GamePageState extends State<GamePage> {
           children: [
             LayoutBuilder(
               builder: (context, constraints) {
-            // The board takes the full width, but never more than the height
-            // left over by the bars around it, so the screen fits any phone.
-            const chromeHeight = 232.0;
-            final boardSize = math.min(
-              constraints.maxWidth,
-              math.max(0.0, constraints.maxHeight - chromeHeight),
-            );
-            return Column(
-              children: [
-                _header(context),
-                const Spacer(),
-                _playerBar(topSide, rotated: true),
-                Chessboard(
-                  controller: _controller,
-                  size: boardSize,
-                  settings: settings,
-                  orientation: orientation,
-                  onMove: _onMove,
-                ),
-                _playerBar(orientation, rotated: false),
-                _statusLine(),
-                _historyStrip(),
-                const Spacer(),
-              ],
-            );
+                // The board takes the full width, but never more than the height
+                // left over by the bars around it, so the screen fits any phone.
+                const chromeHeight = 232.0;
+                final boardSize = math.min(
+                  constraints.maxWidth,
+                  math.max(0.0, constraints.maxHeight - chromeHeight),
+                );
+                return Column(
+                  children: [
+                    _header(context),
+                    const Spacer(),
+                    _playerBar(topSide, rotated: true),
+                    Chessboard(
+                      controller: _controller,
+                      size: boardSize,
+                      settings: settings,
+                      orientation: orientation,
+                      onMove: _onMove,
+                    ),
+                    _playerBar(orientation, rotated: false),
+                    _statusLine(),
+                    _historyStrip(),
+                    const Spacer(),
+                  ],
+                );
               },
             ),
             if (_game.isGameOver && !_resultDismissed)
               ResultOverlay(
                 winner: _game.winner,
-                reason: _game.isCheckmate
-                    ? 'Checkmate'
-                    : (_game.isStalemate ? 'Stalemate' : 'Draw'),
+                reason:
+                    _game.isCheckmate
+                        ? 'Checkmate'
+                        : (_game.isStalemate ? 'Stalemate' : 'Draw'),
                 onRematch: _restart,
                 onDismiss: _dismissResult,
                 onMenu: () => Navigator.of(context).pop(),
@@ -622,35 +649,39 @@ class _GamePageState extends State<GamePage> {
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       alignment: Alignment.centerLeft,
-      child: sans.isEmpty
-          ? Text(
-              'No moves yet',
-              style: TextStyle(color: _ink.withValues(alpha: 0.4)),
-            )
-          : ListView.builder(
-              controller: _historyController,
-              scrollDirection: Axis.horizontal,
-              itemCount: sans.length,
-              itemBuilder: (context, i) {
-                final label =
-                    i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: Center(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: _ink.withValues(alpha: i == sans.length - 1 ? 1 : 0.55),
-                        fontSize: 14,
-                        fontWeight: i == sans.length - 1
-                            ? FontWeight.w700
-                            : FontWeight.normal,
+      child:
+          sans.isEmpty
+              ? Text(
+                'No moves yet',
+                style: TextStyle(color: _ink.withValues(alpha: 0.4)),
+              )
+              : ListView.builder(
+                controller: _historyController,
+                scrollDirection: Axis.horizontal,
+                itemCount: sans.length,
+                itemBuilder: (context, i) {
+                  final label =
+                      i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Center(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: _ink.withValues(
+                            alpha: i == sans.length - 1 ? 1 : 0.55,
+                          ),
+                          fontSize: 14,
+                          fontWeight:
+                              i == sans.length - 1
+                                  ? FontWeight.w700
+                                  : FontWeight.normal,
+                        ),
                       ),
                     ),
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
     );
   }
 }
@@ -769,9 +800,10 @@ class _ResultCard extends StatelessWidget {
   bool get _isWin => winner == side;
   bool get _celebrated => _isDraw || _isWin;
 
-  String get _asset => _isDraw
-      ? 'assets/draw.png'
-      : (_isWin ? 'assets/win.png' : 'assets/lose.png');
+  String get _asset =>
+      _isDraw
+          ? 'assets/draw.png'
+          : (_isWin ? 'assets/win.png' : 'assets/lose.png');
 
   String get _title => _isDraw ? 'Draw' : (_isWin ? 'You win!' : 'You lose');
 
@@ -967,10 +999,7 @@ class _TwoPhonesCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                Icons.chevron_right,
-                color: _ink.withValues(alpha: 0.55),
-              ),
+              Icon(Icons.chevron_right, color: _ink.withValues(alpha: 0.55)),
             ],
           ),
         ),
@@ -1041,16 +1070,19 @@ class _LobbyPageState extends State<LobbyPage> {
     _bridge.stopSearch();
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            OnlineGamePage(mySide: _isHost ? Side.white : Side.black),
+        builder:
+            (_) => OnlineGamePage(mySide: _isHost ? Side.white : Side.black),
       ),
     );
   }
 
   Future<void> _host() async {
     if (!await _bridge.ensurePermissions()) {
-      setState(() => _status =
-          'Permission needed: allow Nearby devices / Location so the phones can find each other.');
+      setState(
+        () =>
+            _status =
+                'Permission needed: allow Nearby devices / Location so the phones can find each other.',
+      );
       return;
     }
     _isHost = true;
@@ -1064,8 +1096,11 @@ class _LobbyPageState extends State<LobbyPage> {
 
   Future<void> _join() async {
     if (!await _bridge.ensurePermissions()) {
-      setState(() => _status =
-          'Permission needed: allow Nearby devices / Location so the phones can find each other.');
+      setState(
+        () =>
+            _status =
+                'Permission needed: allow Nearby devices / Location so the phones can find each other.',
+      );
       return;
     }
     _isHost = false;
@@ -1153,42 +1188,45 @@ class _LobbyPageState extends State<LobbyPage> {
               ] else ...[
                 if (!_isHost)
                   Expanded(
-                    child: _found.isEmpty
-                        ? Center(
-                            child: Text(
-                              'No games found yet…',
-                              style: TextStyle(
-                                color: _ink.withValues(alpha: 0.5),
+                    child:
+                        _found.isEmpty
+                            ? Center(
+                              child: Text(
+                                'No games found yet…',
+                                style: TextStyle(
+                                  color: _ink.withValues(alpha: 0.5),
+                                ),
                               ),
-                            ),
-                          )
-                        : ListView.builder(
-                            itemCount: _found.length,
-                            itemBuilder: (context, i) {
-                              final f = _found[i];
-                              return ListTile(
-                                leading: const Icon(
-                                  Icons.smartphone,
-                                  color: _accent,
-                                ),
-                                title: Text(
-                                  f.name,
-                                  style: const TextStyle(color: _ink),
-                                ),
-                                subtitle: Text(
-                                  'Tap to connect',
-                                  style: TextStyle(
-                                    color: _ink.withValues(alpha: 0.55),
+                            )
+                            : ListView.builder(
+                              itemCount: _found.length,
+                              itemBuilder: (context, i) {
+                                final f = _found[i];
+                                return ListTile(
+                                  leading: const Icon(
+                                    Icons.smartphone,
+                                    color: _accent,
                                   ),
-                                ),
-                                onTap: () {
-                                  setState(() =>
-                                      _status = 'Connecting to ${f.name}…');
-                                  _bridge.connect(f.id);
-                                },
-                              );
-                            },
-                          ),
+                                  title: Text(
+                                    f.name,
+                                    style: const TextStyle(color: _ink),
+                                  ),
+                                  subtitle: Text(
+                                    'Tap to connect',
+                                    style: TextStyle(
+                                      color: _ink.withValues(alpha: 0.55),
+                                    ),
+                                  ),
+                                  onTap: () {
+                                    setState(
+                                      () =>
+                                          _status = 'Connecting to ${f.name}…',
+                                    );
+                                    _bridge.connect(f.id);
+                                  },
+                                );
+                              },
+                            ),
                   )
                 else
                   const Expanded(
@@ -1273,9 +1311,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       fen: position.fen,
       lastMove: _game.lastMove,
       playerSide: _mySide == Side.white ? PlayerSide.white : PlayerSide.black,
-      validMoves: myTurn
-          ? makeLegalMoves(position)
-          : const <Square, Set<Square>>{},
+      validMoves:
+          myTurn ? makeLegalMoves(position) : const <Square, Set<Square>>{},
       sideToMove: position.turn,
       kingSquareInCheck:
           position.isCheck ? position.board.kingOf(position.turn) : null,
@@ -1286,9 +1323,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _controller.updatePosition(_buildGameData());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_historyController.hasClients) {
-        _historyController.jumpTo(
-          _historyController.position.maxScrollExtent,
-        );
+        _historyController.jumpTo(_historyController.position.maxScrollExtent);
       }
     });
   }
@@ -1553,9 +1588,10 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   Widget _statusLine() {
     final String text;
     if (_isOver) {
-      text = _game.isGameOver
-          ? _game.statusText
-          : (_winner == _mySide ? 'You win!' : 'You lose');
+      text =
+          _game.isGameOver
+              ? _game.statusText
+              : (_winner == _mySide ? 'You win!' : 'You lose');
     } else if (_game.turn == _mySide) {
       text = 'Your turn';
     } else {
@@ -1580,34 +1616,619 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
       alignment: Alignment.centerLeft,
-      child: sans.isEmpty
-          ? Text(
-              'No moves yet',
-              style: TextStyle(color: _ink.withValues(alpha: 0.4)),
-            )
-          : ListView.builder(
-              controller: _historyController,
-              scrollDirection: Axis.horizontal,
-              itemCount: sans.length,
-              itemBuilder: (context, i) {
-                final label = i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
-                return Padding(
-                  padding: const EdgeInsets.only(right: 10),
-                  child: Center(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: _ink.withValues(alpha: i == sans.length - 1 ? 1 : 0.55),
-                        fontSize: 14,
-                        fontWeight: i == sans.length - 1
-                            ? FontWeight.w700
-                            : FontWeight.normal,
+      child:
+          sans.isEmpty
+              ? Text(
+                'No moves yet',
+                style: TextStyle(color: _ink.withValues(alpha: 0.4)),
+              )
+              : ListView.builder(
+                controller: _historyController,
+                scrollDirection: Axis.horizontal,
+                itemCount: sans.length,
+                itemBuilder: (context, i) {
+                  final label =
+                      i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Center(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: _ink.withValues(
+                            alpha: i == sans.length - 1 ? 1 : 0.55,
+                          ),
+                          fontSize: 14,
+                          fontWeight:
+                              i == sans.length - 1
+                                  ? FontWeight.w700
+                                  : FontWeight.normal,
+                        ),
                       ),
                     ),
+                  );
+                },
+              ),
+    );
+  }
+}
+
+/// The Play vs AI card on the home page.
+class _AiCard extends StatelessWidget {
+  const _AiCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _surface1,
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              const Icon(Icons.smart_toy_outlined, color: _accent, size: 34),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Play vs AI',
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      'Built-in engine · three levels · offline',
+                      style: TextStyle(
+                        color: _ink.withValues(alpha: 0.55),
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right, color: _ink.withValues(alpha: 0.55)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Play vs AI setup: pick your colour and the engine's strength.
+class AiSetupPage extends StatefulWidget {
+  const AiSetupPage({super.key});
+
+  @override
+  State<AiSetupPage> createState() => _AiSetupPageState();
+}
+
+class _AiSetupPageState extends State<AiSetupPage> {
+  Side _side = Side.white;
+  AiLevel _level = AiLevel.medium;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  TextButton.icon(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: const Text('Menu'),
+                    style: TextButton.styleFrom(foregroundColor: _ink),
                   ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Play vs AI',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 26,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'The engine lives inside the app — no internet, no downloads.',
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.55),
+                  fontSize: 14,
+                ),
+              ),
+              const SizedBox(height: 28),
+              Text(
+                'Play as',
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.7),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _choiceButton(
+                    label: 'White',
+                    selected: _side == Side.white,
+                    onTap: () => setState(() => _side = Side.white),
+                  ),
+                  const SizedBox(width: 10),
+                  _choiceButton(
+                    label: 'Black',
+                    selected: _side == Side.black,
+                    onTap: () => setState(() => _side = Side.black),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 24),
+              Text(
+                'Difficulty',
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.7),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  for (final level in AiLevel.values) ...[
+                    _choiceButton(
+                      label: level.label,
+                      selected: _level == level,
+                      onTap: () => setState(() => _level = level),
+                    ),
+                    const SizedBox(width: 10),
+                  ],
+                ],
+              ),
+              const Spacer(),
+              FilledButton(
+                onPressed: () {
+                  Navigator.of(context).pushReplacement(
+                    MaterialPageRoute<void>(
+                      builder:
+                          (_) => AiGamePage(humanSide: _side, level: _level),
+                    ),
+                  );
+                },
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  foregroundColor: _onAccent,
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                ),
+                child: const Text(
+                  'Start game',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _choiceButton({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Expanded(
+      child: Material(
+        color: selected ? _accent : _surface2,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: selected ? _onAccent : _ink,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The Play vs AI game screen: you against the built-in engine. The engine
+/// thinks in an isolate, so the board stays smooth; its replies come with
+/// the same Lichess sounds as every other mode.
+class AiGamePage extends StatefulWidget {
+  const AiGamePage({super.key, required this.humanSide, required this.level});
+
+  final Side humanSide;
+  final AiLevel level;
+
+  @override
+  State<AiGamePage> createState() => _AiGamePageState();
+}
+
+class _AiGamePageState extends State<AiGamePage> {
+  final LocalGame _game = LocalGame();
+  late final ChessboardController _controller;
+  final ScrollController _historyController = ScrollController();
+  bool _thinking = false;
+  bool _resigned = false;
+  bool _resultDismissed = false;
+
+  Side get _human => widget.humanSide;
+  Side get _engineSide => _human.opposite;
+  bool get _isOver => _game.isGameOver || _resigned;
+  Side? get _winner => _resigned ? _engineSide : _game.winner;
+  String get _reason {
+    if (_resigned) {
+      return 'Resignation';
+    }
+    if (_game.isCheckmate) {
+      return 'Checkmate';
+    }
+    if (_game.isStalemate) {
+      return 'Stalemate';
+    }
+    return 'Draw';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = ChessboardController(game: _buildGameData());
+    if (_game.turn == _engineSide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _engineTurn());
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _historyController.dispose();
+    super.dispose();
+  }
+
+  GameData _buildGameData() {
+    final position = _game.position;
+    final humanTurn = position.turn == _human && !_thinking && !_isOver;
+    return GameData(
+      fen: position.fen,
+      lastMove: _game.lastMove,
+      playerSide: _human == Side.white ? PlayerSide.white : PlayerSide.black,
+      validMoves:
+          humanTurn ? makeLegalMoves(position) : const <Square, Set<Square>>{},
+      sideToMove: position.turn,
+      kingSquareInCheck:
+          position.isCheck ? position.board.kingOf(position.turn) : null,
+    );
+  }
+
+  void _syncBoard() {
+    _controller.updatePosition(_buildGameData());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_historyController.hasClients) {
+        _historyController.jumpTo(_historyController.position.maxScrollExtent);
+      }
+    });
+  }
+
+  void _playSound() {
+    if (_game.sans.isEmpty) {
+      return;
+    }
+    final sound = BoardSound.forSan(
+      _game.sans.last,
+      gameOver: _game.isGameOver,
+    );
+    if (sound != null) {
+      BoardSound.play(sound);
+    }
+  }
+
+  void _onMove(Move move, {bool? viaDragAndDrop}) {
+    if (_isOver || _thinking || _game.turn != _human) {
+      return;
+    }
+    if (_game.play(move)) {
+      _resultDismissed = false;
+      setState(_syncBoard);
+      _playSound();
+      if (!_game.isGameOver) {
+        _engineTurn();
+      }
+    }
+  }
+
+  Future<void> _engineTurn() async {
+    if (_isOver || _game.turn != _engineSide) {
+      return;
+    }
+    setState(() {
+      _thinking = true;
+      _syncBoard();
+    });
+    // A short pause first: an instant reply feels like a machine gun.
+    await Future<void>.delayed(const Duration(milliseconds: 350));
+    String? uci;
+    try {
+      uci = await compute(bestMoveUciForFen, (
+        _game.position.fen,
+        widget.level.index,
+      ));
+    } catch (_) {
+      // Isolate unavailable on this device: think on the spot instead.
+      final pick = ChessEngine().bestMove(_game.position, widget.level);
+      uci = pick?.move.uci;
+    }
+    if (!mounted || uci == null) {
+      if (mounted) {
+        setState(() => _thinking = false);
+      }
+      return;
+    }
+    final move = NormalMove.fromUci(uci);
+    if (_game.play(move)) {
+      _playSound();
+    }
+    setState(() {
+      _thinking = false;
+      _syncBoard();
+    });
+  }
+
+  void _undo() {
+    if (_thinking || !_game.canUndo) {
+      return;
+    }
+    // Take back the engine's reply and your last move together, so it is
+    // your turn again on the position you remember.
+    _game.undo();
+    if (_game.canUndo && _game.turn != _human) {
+      _game.undo();
+    }
+    _resigned = false;
+    _resultDismissed = false;
+    setState(_syncBoard);
+    if (_game.turn == _engineSide && !_game.isGameOver) {
+      _engineTurn();
+    }
+  }
+
+  void _restart() {
+    _game.restart();
+    _resigned = false;
+    _resultDismissed = false;
+    setState(_syncBoard);
+    if (_game.turn == _engineSide) {
+      _engineTurn();
+    }
+  }
+
+  void _resign() {
+    if (_isOver) {
+      return;
+    }
+    setState(() => _resigned = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const settings = ChessboardSettings(
+      enablePremoves: false,
+      drawShape: DrawShapeOptions(enable: false),
+      animationDuration: Duration(milliseconds: 200),
+    );
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const chromeHeight = 232.0;
+                final boardSize = math.min(
+                  constraints.maxWidth,
+                  math.max(0.0, constraints.maxHeight - chromeHeight),
+                );
+                return Column(
+                  children: [
+                    _header(),
+                    const Spacer(),
+                    _bar(_engineSide, isEngine: true),
+                    Chessboard(
+                      controller: _controller,
+                      size: boardSize,
+                      settings: settings,
+                      orientation: _human,
+                      onMove: _onMove,
+                    ),
+                    _bar(_human, isEngine: false),
+                    _statusLine(),
+                    _historyStrip(),
+                    const Spacer(),
+                  ],
                 );
               },
             ),
+            if (_isOver && !_resultDismissed)
+              Container(
+                color: _background.withValues(alpha: 0.86),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: _ResultCard(
+                  side: _human,
+                  winner: _winner,
+                  reason: _reason,
+                  onRematch: _restart,
+                  onDismiss: () => setState(() => _resultDismissed = true),
+                  onMenu: () => Navigator.of(context).pop(),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Row(
+      children: [
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: const Text('Menu'),
+          style: TextButton.styleFrom(foregroundColor: _ink),
+        ),
+        const Spacer(),
+        Text(
+          'AI · ${widget.level.label}',
+          style: TextStyle(color: _ink.withValues(alpha: 0.6), fontSize: 13),
+        ),
+        const SizedBox(width: 4),
+        IconButton(
+          onPressed: _isOver ? null : _resign,
+          icon: const Icon(Icons.flag_outlined, size: 20),
+          color: _ink,
+          tooltip: 'Resign',
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+
+  Widget _bar(Side side, {required bool isEngine}) {
+    final isTurn = _game.turn == side && !_isOver;
+    return Container(
+      color: _surface1,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      child: Row(
+        children: [
+          const SizedBox(width: 4),
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: side == Side.white ? Colors.white : Colors.black,
+              shape: BoxShape.circle,
+              border: Border.all(color: _ink.withValues(alpha: 0.4)),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            isEngine
+                ? 'AI (${side == Side.white ? 'White' : 'Black'})'
+                : 'You (${side == Side.white ? 'White' : 'Black'})',
+            style: const TextStyle(color: _ink, fontSize: 14),
+          ),
+          if (isTurn)
+            Text(
+              _game.isCheck ? ' · check!' : ' · to move',
+              style: const TextStyle(color: _accent, fontSize: 14),
+            ),
+          const Spacer(),
+          if (!isEngine) ...[
+            IconButton(
+              onPressed: _game.canUndo && !_thinking ? _undo : null,
+              icon: const Icon(Icons.undo, size: 20),
+              color: _ink,
+              tooltip: 'Undo',
+            ),
+            IconButton(
+              onPressed: _thinking ? null : _restart,
+              icon: const Icon(Icons.refresh, size: 20),
+              color: _ink,
+              tooltip: 'Restart',
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _statusLine() {
+    final String text;
+    if (_isOver) {
+      text =
+          _game.isGameOver
+              ? _game.statusText
+              : (_winner == _human ? 'You win!' : 'You lose');
+    } else if (_thinking) {
+      text = 'AI is thinking…';
+    } else {
+      text = 'Your turn';
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: _accent,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  Widget _historyStrip() {
+    final sans = _game.sans;
+    return Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      alignment: Alignment.centerLeft,
+      child:
+          sans.isEmpty
+              ? Text(
+                'No moves yet',
+                style: TextStyle(color: _ink.withValues(alpha: 0.4)),
+              )
+              : ListView.builder(
+                controller: _historyController,
+                scrollDirection: Axis.horizontal,
+                itemCount: sans.length,
+                itemBuilder: (context, i) {
+                  final label =
+                      i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: Center(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: _ink.withValues(
+                            alpha: i == sans.length - 1 ? 1 : 0.55,
+                          ),
+                          fontSize: 14,
+                          fontWeight:
+                              i == sans.length - 1
+                                  ? FontWeight.w700
+                                  : FontWeight.normal,
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
     );
   }
 }
