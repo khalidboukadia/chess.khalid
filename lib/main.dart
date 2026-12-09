@@ -1960,6 +1960,19 @@ class _AiGamePageState extends State<AiGamePage> {
     }
   }
 
+  /// How long the engine takes to answer, in total, so it feels like a
+  /// person thinking rather than a machine gun: a level-based base plus
+  /// a random part, different every move. Easy answers quickly, Hard
+  /// ponders a little longer.
+  Duration get _thinkTime {
+    final (base, spread) = switch (widget.level) {
+      AiLevel.easy => (500, 700),
+      AiLevel.medium => (800, 1000),
+      AiLevel.hard => (1100, 1400),
+    };
+    return Duration(milliseconds: base + math.Random().nextInt(spread));
+  }
+
   Future<void> _engineTurn() async {
     if (_isOver || _game.turn != _engineSide) {
       return;
@@ -1968,8 +1981,7 @@ class _AiGamePageState extends State<AiGamePage> {
       _thinking = true;
       _syncBoard();
     });
-    // A short pause first: an instant reply feels like a machine gun.
-    await Future<void>.delayed(const Duration(milliseconds: 350));
+    final stopwatch = Stopwatch()..start();
     String? uci;
     try {
       uci = await compute(bestMoveUciForFen, (
@@ -1980,6 +1992,12 @@ class _AiGamePageState extends State<AiGamePage> {
       // Isolate unavailable on this device: think on the spot instead.
       final pick = ChessEngine().bestMove(_game.position, widget.level);
       uci = pick?.move.uci;
+    }
+    // If the engine decided faster than a human would, hold the move
+    // until the thinking time has passed.
+    final remaining = _thinkTime - stopwatch.elapsed;
+    if (remaining > Duration.zero) {
+      await Future<void>.delayed(remaining);
     }
     if (!mounted || uci == null) {
       if (mounted) {
