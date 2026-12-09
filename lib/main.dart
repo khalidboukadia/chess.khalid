@@ -27,6 +27,36 @@ void main() {
   runApp(const MatewaveApp());
 }
 
+/// The app's single theme: the Matewave palette plus one button language
+/// on every screen — same height (a comfortable 48dp touch target), same
+/// corners, same voice.
+final ThemeData matewaveTheme = ThemeData(
+  brightness: Brightness.dark,
+  scaffoldBackgroundColor: _background,
+  colorScheme: const ColorScheme.dark(
+    primary: _accent,
+    onPrimary: _onAccent,
+    surface: _surface1,
+  ),
+  filledButtonTheme: FilledButtonThemeData(
+    style: FilledButton.styleFrom(
+      minimumSize: const Size(0, 48),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      textStyle: const TextStyle(
+        fontFamily: 'Roboto',
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+      ),
+    ),
+  ),
+  textButtonTheme: TextButtonThemeData(
+    style: TextButton.styleFrom(
+      minimumSize: const Size(0, 44),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    ),
+  ),
+);
+
 class MatewaveApp extends StatelessWidget {
   const MatewaveApp({super.key});
 
@@ -35,15 +65,7 @@ class MatewaveApp extends StatelessWidget {
     return MaterialApp(
       title: 'Matewave — Local Chess',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        brightness: Brightness.dark,
-        scaffoldBackgroundColor: _background,
-        colorScheme: const ColorScheme.dark(
-          primary: _accent,
-          onPrimary: _onAccent,
-          surface: _surface1,
-        ),
-      ),
+      theme: matewaveTheme,
       home: const HomePage(),
     );
   }
@@ -122,7 +144,7 @@ class _HomePageState extends State<HomePage> {
                               height: 46,
                             ),
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           const Text(
                             'matewave',
                             style: TextStyle(
@@ -132,9 +154,9 @@ class _HomePageState extends State<HomePage> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 28),
+                          const SizedBox(height: 32),
                           _LocalChessCard(onTap: () => _openGame()),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _TwoPhonesCard(
                             onTap: () {
                               Navigator.of(context).push(
@@ -144,7 +166,7 @@ class _HomePageState extends State<HomePage> {
                               );
                             },
                           ),
-                          const SizedBox(height: 14),
+                          const SizedBox(height: 16),
                           _AiCard(
                             onTap: () {
                               Navigator.of(context).push(
@@ -155,7 +177,7 @@ class _HomePageState extends State<HomePage> {
                             },
                           ),
                           if (_saved != null) ...[
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 16),
                             _SavedGameCard(
                               saved: _saved!,
                               onResume:
@@ -232,7 +254,14 @@ class _LocalChessCardState extends State<_LocalChessCard> {
           height: 230,
           decoration: BoxDecoration(
             color: _accent,
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(
+                color: _accent.withValues(alpha: 0.22),
+                blurRadius: 28,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
           child: Stack(
             children: [
@@ -315,20 +344,33 @@ class _SavedGameCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: _surface1,
-      borderRadius: BorderRadius.circular(20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: _ink.withValues(alpha: 0.07)),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onResume,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              Image.asset(
-                'assets/save.png',
-                width: 40,
-                height: 40,
-                color: _accent,
-                colorBlendMode: BlendMode.srcIn,
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _surface2,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(
+                  child: Image.asset(
+                    'assets/save.png',
+                    width: 26,
+                    height: 26,
+                    color: _accent,
+                    colorBlendMode: BlendMode.srcIn,
+                  ),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -572,11 +614,6 @@ class _GamePageState extends State<GamePage> {
           style: TextButton.styleFrom(foregroundColor: _ink),
         ),
         const Spacer(),
-        Text(
-          _buildLabel,
-          style: TextStyle(color: _ink.withValues(alpha: 0.4), fontSize: 11),
-        ),
-        const SizedBox(width: 12),
       ],
     );
   }
@@ -663,19 +700,30 @@ class _GamePageState extends State<GamePage> {
                   final label =
                       i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
                   return Padding(
-                    padding: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.only(right: 8),
                     child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: _ink.withValues(
-                            alpha: i == sans.length - 1 ? 1 : 0.55,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _surface2,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color:
+                                i == sans.length - 1
+                                    ? _accent
+                                    : _ink.withValues(alpha: 0.55),
+                            fontSize: 13,
+                            fontWeight:
+                                i == sans.length - 1
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
                           ),
-                          fontSize: 14,
-                          fontWeight:
-                              i == sans.length - 1
-                                  ? FontWeight.w700
-                                  : FontWeight.normal,
                         ),
                       ),
                     ),
@@ -816,7 +864,7 @@ class _ResultCard extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -844,8 +892,10 @@ class _ResultCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
             children: [
               FilledButton(
                 onPressed: onRematch,
@@ -902,7 +952,7 @@ class SavePromptOverlay extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
         decoration: BoxDecoration(
           color: _accent,
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -925,8 +975,10 @@ class SavePromptOverlay extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
               children: [
                 FilledButton(
                   onPressed: onSave,
@@ -958,39 +1010,61 @@ class SavePromptOverlay extends StatelessWidget {
 
 /// The two-phones card on the home page: each player on his own phone,
 /// connected directly (Bluetooth / Wi-Fi Direct), no internet.
-class _TwoPhonesCard extends StatelessWidget {
-  const _TwoPhonesCard({required this.onTap});
+/// One home list card: dark surface, hairline border, the icon resting in
+/// a tile — the shared shape of the Two phones / Play vs AI / Saved rows,
+/// so every row on the home page reads as one family.
+class _ListCard extends StatelessWidget {
+  const _ListCard({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
 
+  final Widget leading;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Material(
       color: _surface1,
-      borderRadius: BorderRadius.circular(20),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: _ink.withValues(alpha: 0.07)),
+      ),
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              const Icon(Icons.smartphone, color: _accent, size: 34),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: _surface2,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Center(child: leading),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Two phones',
-                      style: TextStyle(
+                    Text(
+                      title,
+                      style: const TextStyle(
                         color: _ink,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
-                      'Each player on his own phone · offline',
+                      subtitle,
                       style: TextStyle(
                         color: _ink.withValues(alpha: 0.55),
                         fontSize: 13,
@@ -1004,6 +1078,22 @@ class _TwoPhonesCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _TwoPhonesCard extends StatelessWidget {
+  const _TwoPhonesCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ListCard(
+      leading: const Icon(Icons.smartphone, color: _accent, size: 24),
+      title: 'Two phones',
+      subtitle: 'Each player on his own phone · offline',
+      onTap: onTap,
     );
   }
 }
@@ -1202,28 +1292,82 @@ class _LobbyPageState extends State<LobbyPage> {
                               itemCount: _found.length,
                               itemBuilder: (context, i) {
                                 final f = _found[i];
-                                return ListTile(
-                                  leading: const Icon(
-                                    Icons.smartphone,
-                                    color: _accent,
-                                  ),
-                                  title: Text(
-                                    f.name,
-                                    style: const TextStyle(color: _ink),
-                                  ),
-                                  subtitle: Text(
-                                    'Tap to connect',
-                                    style: TextStyle(
-                                      color: _ink.withValues(alpha: 0.55),
+                                return Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Material(
+                                    color: _surface1,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                      side: BorderSide(
+                                        color: _ink.withValues(alpha: 0.07),
+                                      ),
+                                    ),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(16),
+                                      onTap: () {
+                                        setState(
+                                          () =>
+                                              _status =
+                                                  'Connecting to ${f.name}…',
+                                        );
+                                        _bridge.connect(f.id);
+                                      },
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(12),
+                                        child: Row(
+                                          children: [
+                                            Container(
+                                              width: 44,
+                                              height: 44,
+                                              decoration: BoxDecoration(
+                                                color: _surface2,
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              child: const Icon(
+                                                Icons.smartphone,
+                                                color: _accent,
+                                                size: 24,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 12),
+                                            Expanded(
+                                              child: Column(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.start,
+                                                children: [
+                                                  Text(
+                                                    f.name,
+                                                    style: const TextStyle(
+                                                      color: _ink,
+                                                      fontSize: 16,
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                    ),
+                                                  ),
+                                                  Text(
+                                                    'Tap to connect',
+                                                    style: TextStyle(
+                                                      color: _ink.withValues(
+                                                        alpha: 0.55,
+                                                      ),
+                                                      fontSize: 13,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                            Icon(
+                                              Icons.chevron_right,
+                                              color: _ink.withValues(
+                                                alpha: 0.55,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  onTap: () {
-                                    setState(
-                                      () =>
-                                          _status = 'Connecting to ${f.name}…',
-                                    );
-                                    _bridge.connect(f.id);
-                                  },
                                 );
                               },
                             ),
@@ -1478,7 +1622,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
                   decoration: BoxDecoration(
                     color: _surface2,
-                    borderRadius: BorderRadius.circular(28),
+                    borderRadius: BorderRadius.circular(24),
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -1630,19 +1774,30 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   final label =
                       i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
                   return Padding(
-                    padding: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.only(right: 8),
                     child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: _ink.withValues(
-                            alpha: i == sans.length - 1 ? 1 : 0.55,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _surface2,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color:
+                                i == sans.length - 1
+                                    ? _accent
+                                    : _ink.withValues(alpha: 0.55),
+                            fontSize: 13,
+                            fontWeight:
+                                i == sans.length - 1
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
                           ),
-                          fontSize: 14,
-                          fontWeight:
-                              i == sans.length - 1
-                                  ? FontWeight.w700
-                                  : FontWeight.normal,
                         ),
                       ),
                     ),
@@ -1661,45 +1816,11 @@ class _AiCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: _surface1,
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(20),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              const Icon(Icons.smart_toy_outlined, color: _accent, size: 34),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Play vs AI',
-                      style: TextStyle(
-                        color: _ink,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'Built-in engine · three levels · offline',
-                      style: TextStyle(
-                        color: _ink.withValues(alpha: 0.55),
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right, color: _ink.withValues(alpha: 0.55)),
-            ],
-          ),
-        ),
-      ),
+    return _ListCard(
+      leading: const Icon(Icons.smart_toy_outlined, color: _accent, size: 24),
+      title: 'Play vs AI',
+      subtitle: 'Built-in engine · three levels · offline',
+      onTap: onTap,
     );
   }
 }
@@ -1752,7 +1873,7 @@ class _AiSetupPageState extends State<AiSetupPage> {
                   fontSize: 14,
                 ),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 32),
               Text(
                 'Play as',
                 style: TextStyle(
@@ -1834,12 +1955,18 @@ class _AiSetupPageState extends State<AiSetupPage> {
     return Expanded(
       child: Material(
         color: selected ? _accent : _surface2,
-        borderRadius: BorderRadius.circular(14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side:
+              selected
+                  ? BorderSide.none
+                  : BorderSide(color: _ink.withValues(alpha: 0.07)),
+        ),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12),
+            padding: const EdgeInsets.symmetric(vertical: 14),
             child: Text(
               label,
               textAlign: TextAlign.center,
@@ -2228,19 +2355,30 @@ class _AiGamePageState extends State<AiGamePage> {
                   final label =
                       i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
                   return Padding(
-                    padding: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.only(right: 8),
                     child: Center(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: _ink.withValues(
-                            alpha: i == sans.length - 1 ? 1 : 0.55,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _surface2,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            color:
+                                i == sans.length - 1
+                                    ? _accent
+                                    : _ink.withValues(alpha: 0.55),
+                            fontSize: 13,
+                            fontWeight:
+                                i == sans.length - 1
+                                    ? FontWeight.w700
+                                    : FontWeight.normal,
                           ),
-                          fontSize: 14,
-                          fontWeight:
-                              i == sans.length - 1
-                                  ? FontWeight.w700
-                                  : FontWeight.normal,
                         ),
                       ),
                     ),
