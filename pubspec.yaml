@@ -36,6 +36,7 @@ flutter:
     - assets/draw.png
     - assets/save.png
     - assets/lang_icon.png
+    - assets/puzzles.json.gz
   fonts:
     - family: Alphazet
       fonts:

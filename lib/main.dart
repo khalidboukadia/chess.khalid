@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'engine.dart';
 import 'game.dart';
 import 'nearby.dart';
+import 'puzzles.dart';
 import 'sound.dart';
 import 'analysis.dart';
 import 'l10n.dart';
@@ -231,6 +232,23 @@ class _HomePageState extends State<HomePage> {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => const AiSetupPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          _ListCard(
+                            leading: const Icon(
+                              Icons.extension_outlined,
+                              color: _accent,
+                              size: 24,
+                            ),
+                            title: tr('puzzles'),
+                            subtitle: tr('puzzlesSub'),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const PuzzlesHubPage(),
                                 ),
                               );
                             },

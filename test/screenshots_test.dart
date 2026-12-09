@@ -7,6 +7,7 @@ import 'package:matewave/analysis.dart';
 import 'package:matewave/engine.dart';
 import 'package:matewave/l10n.dart';
 import 'package:matewave/main.dart';
+import 'package:matewave/puzzles.dart';
 import 'package:matewave/storage.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -309,5 +310,14 @@ void main() {
         await tester.pumpAndSettle();
       },
     );
+  });
+
+  catalogue('puzzles', (tester) async {
+    await shoot(tester, themed(const PuzzlesHubPage()), '13-puzzles-hub');
+    final bank = await tester.runAsync(PuzzleBank.load);
+    final sample = bank!.firstWhere(
+      (p) => p.level == 0 && p.type == 'mateIn1',
+    );
+    await shoot(tester, themed(PuzzlePage(pool: [sample])), '14-puzzle');
   });
 }

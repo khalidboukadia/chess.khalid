@@ -204,6 +204,13 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "loadLang" -> result.success(prefs.getString("ui_lang", null))
+                    "saveSolved" -> {
+                        prefs.edit()
+                            .putString("solved_puzzles", call.arguments as? String)
+                            .apply()
+                        result.success(null)
+                    }
+                    "loadSolved" -> result.success(prefs.getString("solved_puzzles", null))
                     else -> result.notImplemented()
                 }
             }

@@ -100,3 +100,31 @@ class GameStorage {
     }
   }
 }
+
+/// Solved puzzle ids, persisted through the same storage channel.
+extension SolvedPuzzles on GameStorage {
+  static Future<void> saveSolved(Set<String> ids) async {
+    try {
+      await GameStorage._channel.invokeMethod<void>(
+        'saveSolved',
+        jsonEncode(ids.toList()),
+      );
+    } on MissingPluginException {
+      // No native bridge on this platform.
+    } on PlatformException {
+      // Storage unavailable.
+    }
+  }
+
+  static Future<Set<String>> loadSolved() async {
+    try {
+      final raw = await GameStorage._channel.invokeMethod<String>('loadSolved');
+      if (raw == null || raw.isEmpty) {
+        return {};
+      }
+      return (jsonDecode(raw) as List<dynamic>).cast<String>().toSet();
+    } catch (_) {
+      return {};
+    }
+  }
+}
