@@ -3,6 +3,7 @@ import 'dart:io' as io;
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:matewave/analysis.dart';
 import 'package:matewave/engine.dart';
 import 'package:matewave/l10n.dart';
 import 'package:matewave/main.dart';
@@ -107,6 +108,17 @@ void main() {
     icons.addFont(Future.value(ByteData.view(iconBytes.buffer)));
     await icons.load();
 
+    // Symbols coverage (★ ✓ ✕) for the analysis glyphs: DejaVu stands
+    // in for the Noto Sans Symbols family devices ship with.
+    final dejavu = io.File('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf');
+    if (dejavu.existsSync()) {
+      final symbols = FontLoader('Noto Sans Symbols');
+      symbols.addFont(
+        Future.value(ByteData.view((await dejavu.readAsBytes()).buffer)),
+      );
+      await symbols.load();
+    }
+
     // A saved game exists, so the home page shows its resume card too.
     final saved = SavedGame(
       movesUci: const ['e2e4', 'e7e5', 'g1f3', 'b8c6'],
@@ -137,7 +149,12 @@ void main() {
     home: home,
   );
 
-  Future<void> shoot(WidgetTester tester, Widget page, String name) async {
+  Future<void> shoot(
+    WidgetTester tester,
+    Widget page,
+    String name, {
+    Future<void> Function(WidgetTester)? prepare,
+  }) async {
     tester.view.physicalSize = const Size(720, 1560);
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
@@ -152,6 +169,9 @@ void main() {
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
     );
     await tester.pump();
+    if (prepare != null) {
+      await prepare(tester);
+    }
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('screenshots/$name.png'),
@@ -242,6 +262,52 @@ void main() {
       tester,
       themed(const AiGamePage(humanSide: Side.white, level: AiLevel.hard)),
       '08-ai-game',
+    );
+  });
+
+  catalogue('analysis', (tester) async {
+    // Scholar's mate with fabricated engine verdicts: Nf6 is the
+    // blunder that allows mate, and the review shows its ?? badge and
+    // the engine's mating arrow.
+    const ucis = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'];
+    const evals = [
+      PositionEval('e2e4', 20),
+      PositionEval('e7e5', 15),
+      PositionEval('f1c4', 25),
+      PositionEval('b8c6', 20),
+      PositionEval('d1h5', 30),
+      PositionEval('d8f6', 10),
+      PositionEval('h5f7', 100000),
+      PositionEval('', -100000),
+    ];
+    final positions = <Position>[Chess.initial];
+    for (final uci in ucis) {
+      positions.add(positions.last.play(NormalMove.fromUci(uci)));
+    }
+    final sans = <String>[];
+    for (var i = 0; i < ucis.length; i++) {
+      sans.add(positions[i].makeSan(NormalMove.fromUci(ucis[i])).$2);
+    }
+    final analyses = buildAnalyses(
+      positions: positions,
+      sans: sans,
+      ucis: ucis,
+      evals: evals,
+    );
+    await shoot(
+      tester,
+      themed(
+        AnalysisPage(
+          movesUci: ucis,
+          precomputedAnalyses: analyses,
+          precomputedEvals: evals,
+        ),
+      ),
+      '12-analysis',
+      prepare: (tester) async {
+        await tester.tap(find.text('Nf6'));
+        await tester.pumpAndSettle();
+      },
     );
   });
 }

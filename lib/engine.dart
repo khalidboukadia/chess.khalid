@@ -33,6 +33,7 @@ class ChessEngine {
   static const int _nodeCap = 250000;
 
   int _nodes = 0;
+  int _cap = _nodeCap;
 
   /// The best move for the side to move, or null when the game is over.
   EnginePick? bestMove(Position position, AiLevel level) {
@@ -55,14 +56,15 @@ class ChessEngine {
       // Full window at the root: every move gets an exact score, which
       // the level logic (and the mate tests) rely on. Inner nodes still
       // prune with alpha-beta.
-      final score = -_negamax(
-        position.play(move),
-        depth - 1,
-        -_inf,
-        _inf,
-        1,
-        useQuiescence,
-      );
+      final score =
+          -_negamax(
+            position.play(move),
+            depth - 1,
+            -_inf,
+            _inf,
+            1,
+            useQuiescence,
+          );
       scored.add((move, score));
       if (score > bestScore) {
         bestScore = score;
@@ -73,13 +75,51 @@ class ChessEngine {
     if (level == AiLevel.easy) {
       // Easy plays like a relaxed human: any move close to the best is
       // fair game, including the occasional real blunder.
-      final candidates = scored.where((s) => s.$2 >= bestScore - 150).toList()
-        ..shuffle();
+      final candidates =
+          scored.where((s) => s.$2 >= bestScore - 150).toList()..shuffle();
       if (candidates.isNotEmpty) {
         return EnginePick(candidates.first.$1, candidates.first.$2);
       }
     }
     return EnginePick(best!, bestScore);
+  }
+
+  /// The expert pick used by game analysis: the same engine pushed to
+  /// its strongest settings — iterative deepening to depth 4 with
+  /// quiescence search and a node budget far beyond any play level.
+  /// Returns the best move and its score for the side to move.
+  EnginePick? analyzeMove(Position position) {
+    final moves = _legalMoves(position);
+    if (moves.isEmpty) {
+      return null;
+    }
+    _nodes = 0;
+    _cap = 3000000;
+    EnginePick? best;
+    for (var depth = 1; depth <= 4; depth++) {
+      var alpha = -_inf;
+      Move? depthBest;
+      var depthBestScore = -_inf;
+      for (final move in _orderedMoves(position, moves)) {
+        final score =
+            -_negamax(position.play(move), depth - 1, -_inf, -alpha, 1, true);
+        if (score > depthBestScore) {
+          depthBestScore = score;
+          depthBest = move;
+        }
+        if (score > alpha) {
+          alpha = score;
+        }
+      }
+      if (depthBest != null) {
+        best = EnginePick(depthBest, depthBestScore);
+      }
+      if (_nodes > _cap) {
+        break;
+      }
+    }
+    _cap = _nodeCap;
+    return best;
   }
 
   int _negamax(
@@ -99,19 +139,20 @@ class ChessEngine {
           : _evaluate(position);
     }
     _nodes++;
-    if (_nodes > _nodeCap) {
+    if (_nodes > _cap) {
       return _evaluate(position);
     }
     var best = -_inf;
     for (final move in _orderedMoves(position, _legalMoves(position))) {
-      final score = -_negamax(
-        position.play(move),
-        depth - 1,
-        -beta,
-        -alpha,
-        ply + 1,
-        useQuiescence,
-      );
+      final score =
+          -_negamax(
+            position.play(move),
+            depth - 1,
+            -beta,
+            -alpha,
+            ply + 1,
+            useQuiescence,
+          );
       if (score > best) {
         best = score;
       }
@@ -143,20 +184,16 @@ class ChessEngine {
       }
     }
     final moves = _legalMoves(position);
-    final captures = inCheck
-        ? _orderedMoves(position, moves)
-        : _orderedMoves(
-            position,
-            moves.where((m) => _isCapture(position, m)).toList(),
-          );
+    final captures =
+        inCheck
+            ? _orderedMoves(position, moves)
+            : _orderedMoves(
+              position,
+              moves.where((m) => _isCapture(position, m)).toList(),
+            );
     for (final move in captures) {
-      final score = -_quiescence(
-        position.play(move),
-        -beta,
-        -alpha,
-        ply + 1,
-        qDepth + 1,
-      );
+      final score =
+          -_quiescence(position.play(move), -beta, -alpha, ply + 1, qDepth + 1);
       if (score >= beta) {
         return beta;
       }
@@ -211,7 +248,8 @@ class ChessEngine {
       if (move is NormalMove) {
         final victim = position.board.pieceAt(move.to);
         if (victim != null) {
-          score += 10 * _pieceValue(victim.role) -
+          score +=
+              10 * _pieceValue(victim.role) -
               _pieceValue(position.board.pieceAt(move.from)!.role);
         } else if (_isCapture(position, move)) {
           score += 10 * _pieceValue(Role.pawn);
@@ -223,19 +261,20 @@ class ChessEngine {
       return score;
     }
 
-    final decorated = moves.map((m) => (orderScore(m), m)).toList()
-      ..sort((a, b) => b.$1.compareTo(a.$1));
+    final decorated =
+        moves.map((m) => (orderScore(m), m)).toList()
+          ..sort((a, b) => b.$1.compareTo(a.$1));
     return decorated.map((d) => d.$2).toList();
   }
 
   static int _pieceValue(Role role) => switch (role) {
-        Role.pawn => 100,
-        Role.knight => 320,
-        Role.bishop => 330,
-        Role.rook => 500,
-        Role.queen => 900,
-        Role.king => 20000,
-      };
+    Role.pawn => 100,
+    Role.knight => 320,
+    Role.bishop => 330,
+    Role.rook => 500,
+    Role.queen => 900,
+    Role.king => 20000,
+  };
 
   /// Static evaluation in centipawns, from the side-to-move perspective:
   /// material plus piece-square tables (white's point of view, mirrored
@@ -253,9 +292,10 @@ class ChessEngine {
       };
       // Tables are written rank 8 first. White reads them flipped,
       // black reads them as written (its own back rank is rank 8).
-      final index = piece.color == Side.white
-          ? (7 - square.rank) * 8 + square.file
-          : square.rank * 8 + square.file;
+      final index =
+          piece.color == Side.white
+              ? (7 - square.rank) * 8 + square.file
+              : square.rank * 8 + square.file;
       final value = _pieceValue(piece.role) + table[index];
       score += piece.color == Side.white ? value : -value;
     }
@@ -263,69 +303,405 @@ class ChessEngine {
   }
 
   static const List<int> _pawnTable = [
-    0, 0, 0, 0, 0, 0, 0, 0,
-    50, 50, 50, 50, 50, 50, 50, 50,
-    10, 10, 20, 30, 30, 20, 10, 10,
-    5, 5, 10, 25, 25, 10, 5, 5,
-    0, 0, 0, 20, 20, 0, 0, 0,
-    5, -5, -10, 0, 0, -10, -5, 5,
-    5, 10, 10, -20, -20, 10, 10, 5,
-    0, 0, 0, 0, 0, 0, 0, 0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    50,
+    10,
+    10,
+    20,
+    30,
+    30,
+    20,
+    10,
+    10,
+    5,
+    5,
+    10,
+    25,
+    25,
+    10,
+    5,
+    5,
+    0,
+    0,
+    0,
+    20,
+    20,
+    0,
+    0,
+    0,
+    5,
+    -5,
+    -10,
+    0,
+    0,
+    -10,
+    -5,
+    5,
+    5,
+    10,
+    10,
+    -20,
+    -20,
+    10,
+    10,
+    5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
   ];
 
   static const List<int> _knightTable = [
-    -50, -40, -30, -30, -30, -30, -40, -50,
-    -40, -20, 0, 0, 0, 0, -20, -40,
-    -30, 0, 10, 15, 15, 10, 0, -30,
-    -30, 5, 15, 20, 20, 15, 5, -30,
-    -30, 0, 15, 20, 20, 15, 0, -30,
-    -30, 5, 10, 15, 15, 10, 5, -30,
-    -40, -20, 0, 5, 5, 0, -20, -40,
-    -50, -40, -30, -30, -30, -30, -40, -50,
+    -50,
+    -40,
+    -30,
+    -30,
+    -30,
+    -30,
+    -40,
+    -50,
+    -40,
+    -20,
+    0,
+    0,
+    0,
+    0,
+    -20,
+    -40,
+    -30,
+    0,
+    10,
+    15,
+    15,
+    10,
+    0,
+    -30,
+    -30,
+    5,
+    15,
+    20,
+    20,
+    15,
+    5,
+    -30,
+    -30,
+    0,
+    15,
+    20,
+    20,
+    15,
+    0,
+    -30,
+    -30,
+    5,
+    10,
+    15,
+    15,
+    10,
+    5,
+    -30,
+    -40,
+    -20,
+    0,
+    5,
+    5,
+    0,
+    -20,
+    -40,
+    -50,
+    -40,
+    -30,
+    -30,
+    -30,
+    -30,
+    -40,
+    -50,
   ];
 
   static const List<int> _bishopTable = [
-    -20, -10, -10, -10, -10, -10, -10, -20,
-    -10, 0, 0, 0, 0, 0, 0, -10,
-    -10, 0, 5, 10, 10, 5, 0, -10,
-    -10, 5, 5, 10, 10, 5, 5, -10,
-    -10, 0, 10, 10, 10, 10, 0, -10,
-    -10, 10, 10, 10, 10, 10, 10, -10,
-    -10, 5, 0, 0, 0, 0, 5, -10,
-    -20, -10, -10, -10, -10, -10, -10, -20,
+    -20,
+    -10,
+    -10,
+    -10,
+    -10,
+    -10,
+    -10,
+    -20,
+    -10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -10,
+    -10,
+    0,
+    5,
+    10,
+    10,
+    5,
+    0,
+    -10,
+    -10,
+    5,
+    5,
+    10,
+    10,
+    5,
+    5,
+    -10,
+    -10,
+    0,
+    10,
+    10,
+    10,
+    10,
+    0,
+    -10,
+    -10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    -10,
+    -10,
+    5,
+    0,
+    0,
+    0,
+    0,
+    5,
+    -10,
+    -20,
+    -10,
+    -10,
+    -10,
+    -10,
+    -10,
+    -10,
+    -20,
   ];
 
   static const List<int> _rookTable = [
-    0, 0, 0, 0, 0, 0, 0, 0,
-    5, 10, 10, 10, 10, 10, 10, 5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    -5, 0, 0, 0, 0, 0, 0, -5,
-    0, 0, 0, 5, 5, 0, 0, 0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    5,
+    10,
+    10,
+    10,
+    10,
+    10,
+    10,
+    5,
+    -5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -5,
+    -5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -5,
+    -5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -5,
+    -5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -5,
+    -5,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -5,
+    0,
+    0,
+    0,
+    5,
+    5,
+    0,
+    0,
+    0,
   ];
 
   static const List<int> _queenTable = [
-    -20, -10, -10, -5, -5, -10, -10, -20,
-    -10, 0, 0, 0, 0, 0, 0, -10,
-    -10, 0, 5, 5, 5, 5, 0, -10,
-    -5, 0, 5, 5, 5, 5, 0, -5,
-    0, 0, 5, 5, 5, 5, 0, -5,
-    -10, 5, 5, 5, 5, 5, 0, -10,
-    -10, 0, 5, 0, 0, 0, 0, -10,
-    -20, -10, -10, -5, -5, -10, -10, -20,
+    -20,
+    -10,
+    -10,
+    -5,
+    -5,
+    -10,
+    -10,
+    -20,
+    -10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    -10,
+    -10,
+    0,
+    5,
+    5,
+    5,
+    5,
+    0,
+    -10,
+    -5,
+    0,
+    5,
+    5,
+    5,
+    5,
+    0,
+    -5,
+    0,
+    0,
+    5,
+    5,
+    5,
+    5,
+    0,
+    -5,
+    -10,
+    5,
+    5,
+    5,
+    5,
+    5,
+    0,
+    -10,
+    -10,
+    0,
+    5,
+    0,
+    0,
+    0,
+    0,
+    -10,
+    -20,
+    -10,
+    -10,
+    -5,
+    -5,
+    -10,
+    -10,
+    -20,
   ];
 
   static const List<int> _kingTable = [
-    -30, -40, -40, -50, -50, -40, -40, -30,
-    -30, -40, -40, -50, -50, -40, -40, -30,
-    -30, -40, -40, -50, -50, -40, -40, -30,
-    -30, -40, -40, -50, -50, -40, -40, -30,
-    -20, -30, -30, -40, -40, -30, -30, -20,
-    -10, -20, -20, -20, -20, -20, -20, -10,
-    20, 20, 0, 0, 0, 0, 20, 20,
-    20, 30, 10, 0, 0, 10, 30, 20,
+    -30,
+    -40,
+    -40,
+    -50,
+    -50,
+    -40,
+    -40,
+    -30,
+    -30,
+    -40,
+    -40,
+    -50,
+    -50,
+    -40,
+    -40,
+    -30,
+    -30,
+    -40,
+    -40,
+    -50,
+    -50,
+    -40,
+    -40,
+    -30,
+    -30,
+    -40,
+    -40,
+    -50,
+    -50,
+    -40,
+    -40,
+    -30,
+    -20,
+    -30,
+    -30,
+    -40,
+    -40,
+    -30,
+    -30,
+    -20,
+    -10,
+    -20,
+    -20,
+    -20,
+    -20,
+    -20,
+    -20,
+    -10,
+    20,
+    20,
+    0,
+    0,
+    0,
+    0,
+    20,
+    20,
+    20,
+    30,
+    10,
+    0,
+    0,
+    10,
+    30,
+    20,
   ];
 }
 
@@ -336,4 +712,23 @@ String? bestMoveUciForFen((String, int) input) {
   final position = Chess.fromSetup(Setup.parseFen(input.$1));
   final pick = ChessEngine().bestMove(position, AiLevel.values[input.$2]);
   return pick?.move.uci;
+}
+
+/// Isolate entry for game analysis: for one FEN, returns the engine's
+/// best move UCI ('' when the game is over) and its score in centipawns
+/// from the perspective of the side to move. A checkmated side to move
+/// scores as mated (-100000 scale, like the engine's mate score).
+(String, int) analyzeFen(String fen) {
+  final position = Chess.fromSetup(Setup.parseFen(fen));
+  if (position.isCheckmate) {
+    return ('', -100000);
+  }
+  if (position.isGameOver) {
+    return ('', 0);
+  }
+  final pick = ChessEngine().analyzeMove(position);
+  if (pick == null) {
+    return ('', 0);
+  }
+  return (pick.move.uci, pick.score);
 }

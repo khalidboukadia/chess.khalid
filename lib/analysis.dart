@@ -1,0 +1,948 @@
+import 'dart:math' as math;
+
+import 'package:chessground/chessground.dart';
+import 'package:dartchess/dartchess.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'engine.dart';
+import 'game.dart';
+import 'l10n.dart';
+
+// The app palette (same values as main.dart).
+const Color _background = Color(0xFF0C0F0E);
+const Color _surface1 = Color(0xFF161B19);
+const Color _surface2 = Color(0xFF1F2623);
+const Color _accent = Color(0xFF35E07E);
+const Color _ink = Colors.white;
+
+/// How good a played move was, Lichess/Chess.com style. Ordered from
+/// best to worst for display purposes only.
+enum MoveClass {
+  brilliant,
+  great,
+  best,
+  excellent,
+  good,
+  inaccuracy,
+  mistake,
+  blunder,
+  miss,
+}
+
+Color classColor(MoveClass c) => switch (c) {
+  MoveClass.brilliant => const Color(0xFF26C2A3),
+  MoveClass.great => const Color(0xFF4A90D9),
+  MoveClass.best => const Color(0xFF7FB069),
+  MoveClass.excellent => const Color(0xFFA3B86B),
+  MoveClass.good => const Color(0xFFC9B458),
+  MoveClass.inaccuracy => const Color(0xFFE0A526),
+  MoveClass.mistake => const Color(0xFFE07B39),
+  MoveClass.blunder => const Color(0xFFD64541),
+  MoveClass.miss => const Color(0xFFB565D8),
+};
+
+/// The short glyph shown next to a move and (for the notable classes)
+/// as a badge on the board, exactly like the Lichess analysis board.
+String classGlyph(MoveClass c) => switch (c) {
+  MoveClass.brilliant => '!!',
+  MoveClass.great => '!',
+  MoveClass.best => '★',
+  MoveClass.excellent => '✓',
+  MoveClass.good => '•',
+  MoveClass.inaccuracy => '?!',
+  MoveClass.mistake => '?',
+  MoveClass.blunder => '??',
+  MoveClass.miss => '✕',
+};
+
+/// The badge drawn on the board for a move, or null for the quiet
+/// classes (Lichess only badges the notable ones).
+String? boardSymbol(MoveClass c) => switch (c) {
+  MoveClass.excellent || MoveClass.good => null,
+  _ => classGlyph(c),
+};
+
+String className(MoveClass c) => switch (c) {
+  MoveClass.brilliant => tr('clsBrilliant'),
+  MoveClass.great => tr('clsGreat'),
+  MoveClass.best => tr('clsBest'),
+  MoveClass.excellent => tr('clsExcellent'),
+  MoveClass.good => tr('clsGood'),
+  MoveClass.inaccuracy => tr('clsInaccuracy'),
+  MoveClass.mistake => tr('clsMistake'),
+  MoveClass.blunder => tr('clsBlunder'),
+  MoveClass.miss => tr('clsMiss'),
+};
+
+/// Winning chances (0–100) for the side the centipawn score favours,
+/// using Lichess' own conversion. Mate-range scores clamp to ~100.
+double winPercent(int cp) {
+  final capped = cp.clamp(-1500, 1500).toDouble();
+  return 50 + 50 * (2 / (1 + math.exp(-0.00368208 * capped)) - 1);
+}
+
+/// Per-move accuracy from the win% drop (the formula Chess.com
+/// publishes for its accuracy score).
+double moveAccuracy(double winDrop) {
+  final drop = math.max(0.0, winDrop);
+  return (103.1668 * math.exp(-0.04354 * drop) - 3.1669)
+      .clamp(0.0, 100.0)
+      .toDouble();
+}
+
+/// Classifies a move from the mover's winning chances before and after
+/// it. [isBest] means it matches the engine's top choice; [isSacrifice]
+/// means it gives up material on the surface (see [isSacrifice]).
+MoveClass classifyMove({
+  required double winBefore,
+  required double winAfter,
+  required bool isBest,
+  required bool isSacrifice,
+}) {
+  final drop = winBefore - winAfter;
+  if (isBest || drop <= 0.5) {
+    return isSacrifice ? MoveClass.brilliant : MoveClass.best;
+  }
+  if (winBefore >= 70 && drop >= 20) {
+    return MoveClass.miss;
+  }
+  if (drop <= 1.5) {
+    return MoveClass.great;
+  }
+  if (drop <= 3) {
+    return MoveClass.excellent;
+  }
+  if (drop <= 6) {
+    return MoveClass.good;
+  }
+  if (drop <= 12) {
+    return MoveClass.inaccuracy;
+  }
+  if (drop <= 20) {
+    return MoveClass.mistake;
+  }
+  return MoveClass.blunder;
+}
+
+int _pieceValue(Role role) => switch (role) {
+  Role.pawn => 100,
+  Role.knight => 300,
+  Role.bishop => 320,
+  Role.rook => 500,
+  Role.queen => 900,
+  Role.king => 20000,
+};
+
+/// Whether [move] hands material to the opponent on the surface: the
+/// moved piece lands where a cheaper enemy piece can take it, and it is
+/// not defended well enough to win the exchange. Only used — together
+/// with "the engine agrees it's best" — to award Brilliant.
+bool isSacrifice(Position before, Move move) {
+  if (move is! NormalMove) {
+    return false;
+  }
+  final after = before.play(move);
+  final dest = move.to;
+  final piece = after.board.pieceAt(dest);
+  if (piece == null || piece.color != before.turn) {
+    return false;
+  }
+  if (piece.role == Role.king || piece.role == Role.pawn) {
+    return false;
+  }
+  final value = _pieceValue(piece.role);
+  final opponent = before.turn.opposite;
+  var cheapestAttacker = 1 << 30;
+  var attackers = 0;
+  for (final square in after.board.attacksTo(dest, opponent).squares) {
+    final attacker = after.board.pieceAt(square);
+    if (attacker != null) {
+      attackers++;
+      cheapestAttacker = math.min(cheapestAttacker, _pieceValue(attacker.role));
+    }
+  }
+  if (attackers == 0) {
+    return false;
+  }
+  var defenders = 0;
+  for (final _ in after.board.attacksTo(dest, before.turn).squares) {
+    defenders++;
+  }
+  if (defenders == 0) {
+    return true;
+  }
+  return cheapestAttacker < value && defenders <= attackers;
+}
+
+/// The engine's verdict on one position: its best move and the score
+/// in centipawns from the side to move's perspective.
+class PositionEval {
+  const PositionEval(this.bestUci, this.scoreCp);
+  final String bestUci;
+  final int scoreCp;
+}
+
+/// One analysed move of the game.
+class MoveAnalysis {
+  const MoveAnalysis({
+    required this.san,
+    required this.uci,
+    required this.mover,
+    required this.cls,
+    required this.evalWhiteBefore,
+    required this.evalWhiteAfter,
+    required this.bestSan,
+    required this.bestUci,
+    required this.winBefore,
+    required this.winAfter,
+    required this.accuracy,
+  });
+
+  final String san;
+  final String uci;
+  final Side mover;
+  final MoveClass cls;
+
+  /// Evaluations in centipawns from White's perspective.
+  final int evalWhiteBefore;
+  final int evalWhiteAfter;
+
+  /// The engine's preferred move in the position before this move.
+  final String bestSan;
+  final String bestUci;
+
+  /// The mover's winning chances before and after the move.
+  final double winBefore;
+  final double winAfter;
+  final double accuracy;
+
+  bool get wasBest => cls == MoveClass.best || cls == MoveClass.brilliant;
+}
+
+/// Builds the per-move analyses from the per-position engine verdicts.
+/// [evals] must hold one entry per position (moves + 1).
+List<MoveAnalysis> buildAnalyses({
+  required List<Position> positions,
+  required List<String> sans,
+  required List<String> ucis,
+  required List<PositionEval> evals,
+}) {
+  int evalWhite(int i) =>
+      positions[i].turn == Side.white ? evals[i].scoreCp : -evals[i].scoreCp;
+  final result = <MoveAnalysis>[];
+  for (var i = 0; i < ucis.length; i++) {
+    final mover = positions[i].turn;
+    final before = evalWhite(i);
+    final after = evalWhite(i + 1);
+    final winBefore = winPercent(mover == Side.white ? before : -before);
+    final winAfter = winPercent(mover == Side.white ? after : -after);
+    final move = NormalMove.fromUci(ucis[i]);
+    final bestUci = evals[i].bestUci;
+    var bestSan = '';
+    if (bestUci.isNotEmpty) {
+      bestSan = positions[i].makeSan(NormalMove.fromUci(bestUci)).$2;
+    }
+    final isBestMove = bestUci.isNotEmpty && bestUci == ucis[i];
+    result.add(
+      MoveAnalysis(
+        san: sans[i],
+        uci: ucis[i],
+        mover: mover,
+        cls: classifyMove(
+          winBefore: winBefore,
+          winAfter: winAfter,
+          isBest: isBestMove,
+          isSacrifice: isSacrifice(positions[i], move),
+        ),
+        evalWhiteBefore: before,
+        evalWhiteAfter: after,
+        bestSan: bestSan,
+        bestUci: bestUci,
+        winBefore: winBefore,
+        winAfter: winAfter,
+        accuracy: moveAccuracy(winBefore - winAfter),
+      ),
+    );
+  }
+  return result;
+}
+
+/// Formats a White-perspective centipawn score the Lichess way:
+/// +1.2, -0.7, or M3 for a forced mate.
+String formatEval(int evalWhite) {
+  if (evalWhite.abs() >= 100000) {
+    return '#';
+  }
+  if (evalWhite.abs() >= 99000) {
+    final mateIn = (100000 - evalWhite.abs() + 1) ~/ 2;
+    return evalWhite > 0 ? 'M$mateIn' : '-M$mateIn';
+  }
+  final pawns = evalWhite / 100.0;
+  final sign = pawns > 0 ? '+' : '';
+  return '$sign${pawns.toStringAsFixed(1)}';
+}
+
+/// The Lichess-style game review screen: the same chessground board,
+/// an evaluation bar, the engine's best-move arrows drawn on the board,
+/// !! / ? badges on the moves that earned them, and the full move list
+/// with a glyph and colour per move. Analysis runs on the app's own
+/// Dart engine at its expert settings (see [ChessEngine.analyzeMove]).
+class AnalysisPage extends StatefulWidget {
+  const AnalysisPage({
+    super.key,
+    required this.movesUci,
+    this.perspective,
+    this.precomputedAnalyses,
+    this.precomputedEvals,
+  });
+
+  /// The finished game's moves, UCI notation.
+  final List<String> movesUci;
+
+  /// The side the user played (null for a local two-player game): the
+  /// board starts oriented for them.
+  final Side? perspective;
+
+  /// Test/screenshot hooks: skip the engine and show these instead.
+  final List<MoveAnalysis>? precomputedAnalyses;
+  final List<PositionEval>? precomputedEvals;
+
+  @override
+  State<AnalysisPage> createState() => _AnalysisPageState();
+}
+
+class _AnalysisPageState extends State<AnalysisPage> {
+  late final List<Position> _positions;
+  late final List<String> _sans;
+  late List<PositionEval> _evals;
+  List<MoveAnalysis> _analyses = const [];
+  late ChessboardController _controller;
+  late Side _orientation;
+  int _index = 0;
+  int _done = 0;
+  bool _computing = true;
+  bool _cancelled = false;
+  final Map<int, List<String>> _pvCache = {};
+  int _pvToken = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _positions = <Position>[Chess.initial];
+    for (final uci in widget.movesUci) {
+      _positions.add(_positions.last.play(NormalMove.fromUci(uci)));
+    }
+    _sans = LocalGame.fromMoves(widget.movesUci).sans;
+    _orientation = widget.perspective ?? Side.white;
+    _index = _positions.length - 1;
+    _controller = ChessboardController(game: _dataFor(_index));
+    final preEvals = widget.precomputedEvals;
+    final preAnalyses = widget.precomputedAnalyses;
+    if (preEvals != null && preAnalyses != null) {
+      _evals = preEvals;
+      _analyses = preAnalyses;
+      _computing = false;
+      _done = _positions.length;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _ensurePv(_index));
+    } else {
+      _evals = const [];
+      _runAnalysis();
+    }
+  }
+
+  @override
+  void dispose() {
+    _cancelled = true;
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _runAnalysis() async {
+    final evals = <PositionEval>[];
+    for (var i = 0; i < _positions.length; i++) {
+      if (_cancelled) {
+        return;
+      }
+      final fen = _positions[i].fen;
+      (String, int) result;
+      try {
+        result = await compute(analyzeFen, fen);
+      } catch (_) {
+        result = analyzeFen(fen);
+      }
+      evals.add(PositionEval(result.$1, result.$2));
+      if (mounted) {
+        setState(() => _done = i + 1);
+      }
+    }
+    if (!mounted || _cancelled) {
+      return;
+    }
+    setState(() {
+      _evals = evals;
+      _analyses = buildAnalyses(
+        positions: _positions,
+        sans: _sans,
+        ucis: widget.movesUci,
+        evals: evals,
+      );
+      _computing = false;
+      _controller.updatePosition(_dataFor(_index));
+    });
+    _ensurePv(_index);
+  }
+
+  GameData _dataFor(int index) {
+    final position = _positions[index];
+    return GameData(
+      fen: position.fen,
+      lastMove:
+          index > 0 ? NormalMove.fromUci(widget.movesUci[index - 1]) : null,
+      playerSide: PlayerSide.none,
+      validMoves: const {},
+      sideToMove: position.turn,
+      kingSquareInCheck:
+          position.isCheck ? position.board.kingOf(position.turn) : null,
+    );
+  }
+
+  void _goTo(int index) {
+    final clamped = index.clamp(0, _positions.length - 1);
+    if (clamped == _index) {
+      return;
+    }
+    setState(() {
+      _index = clamped;
+      _controller.updatePosition(_dataFor(_index));
+    });
+    _ensurePv(_index);
+  }
+
+  /// Chains the engine's best moves from the shown position (best move,
+  /// best reply, one more) so the board can draw the principal
+  /// variation as fading arrows, like Lichess. Runs on demand per
+  /// position and caches the result.
+  Future<void> _ensurePv(int index) async {
+    if (_computing || _pvCache.containsKey(index)) {
+      return;
+    }
+    final token = ++_pvToken;
+    final line = <String>[];
+    var position = _positions[index];
+    var bestUci = index < _evals.length ? _evals[index].bestUci : '';
+    if (widget.precomputedEvals != null) {
+      if (bestUci.isNotEmpty) {
+        setState(() => _pvCache[index] = [bestUci]);
+      }
+      return;
+    }
+    for (var step = 0; step < 3; step++) {
+      if (bestUci.isEmpty || position.isGameOver) {
+        break;
+      }
+      line.add(bestUci);
+      position = position.play(NormalMove.fromUci(bestUci));
+      if (step < 2) {
+        (String, int) result;
+        try {
+          result = await compute(analyzeFen, position.fen);
+        } catch (_) {
+          result = analyzeFen(position.fen);
+        }
+        bestUci = result.$1;
+      }
+    }
+    if (!mounted || _cancelled || token != _pvToken) {
+      return;
+    }
+    setState(() => _pvCache[index] = line);
+  }
+
+  Set<Shape> _shapes() {
+    final line = _pvCache[_index];
+    if (line == null || line.isEmpty) {
+      return const {};
+    }
+    final colors = <Color>[
+      _accent.withValues(alpha: 0.9),
+      const Color(0xFF4A90D9).withValues(alpha: 0.75),
+      const Color(0xFF4A90D9).withValues(alpha: 0.5),
+    ];
+    final shapes = <Shape>{};
+    for (var i = 0; i < line.length; i++) {
+      final move = NormalMove.fromUci(line[i]);
+      shapes.add(Arrow(color: colors[i], orig: move.from, dest: move.to));
+    }
+    return shapes;
+  }
+
+  Map<Square, Annotation> _annotations() {
+    if (_index == 0 || _index - 1 >= _analyses.length) {
+      return const {};
+    }
+    final analysis = _analyses[_index - 1];
+    final symbol = boardSymbol(analysis.cls);
+    if (symbol == null) {
+      return const {};
+    }
+    final move = NormalMove.fromUci(analysis.uci);
+    return {
+      move.to: Annotation(symbol: symbol, color: classColor(analysis.cls)),
+    };
+  }
+
+  int _evalWhiteAt(int index) {
+    if (index >= _evals.length) {
+      return 0;
+    }
+    return _positions[index].turn == Side.white
+        ? _evals[index].scoreCp
+        : -_evals[index].scoreCp;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _header(),
+            if (_computing)
+              _progress()
+            else ...[
+              _summaryCard(),
+              const SizedBox(height: 8),
+              _boardRow(),
+              const SizedBox(height: 6),
+              _infoLine(),
+              _controls(),
+              const Divider(color: _surface2, height: 1),
+              Expanded(child: _moveList()),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    return Row(
+      children: [
+        TextButton.icon(
+          onPressed: () => Navigator.of(context).pop(),
+          icon: const Icon(Icons.arrow_back, size: 18),
+          label: Text(tr('menu')),
+          style: TextButton.styleFrom(foregroundColor: _ink),
+        ),
+        const Spacer(),
+        Text(
+          tr('analysis'),
+          style: const TextStyle(
+            color: _ink,
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+        const Spacer(),
+        IconButton(
+          onPressed: () => setState(() => _orientation = _orientation.opposite),
+          icon: const Icon(Icons.swap_vert, size: 22),
+          color: _ink,
+          tooltip: tr('flipBoard'),
+        ),
+        const SizedBox(width: 4),
+      ],
+    );
+  }
+
+  Widget _progress() {
+    final total = _positions.length;
+    return Expanded(
+      child: Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 40),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(color: _accent),
+              const SizedBox(height: 20),
+              Text(
+                tr('analyzing'),
+                style: const TextStyle(color: _ink, fontSize: 16),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                '$_done / $total',
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.6),
+                  fontSize: 13,
+                ),
+              ),
+              const SizedBox(height: 16),
+              LinearProgressIndicator(
+                value: total == 0 ? 0 : _done / total,
+                color: _accent,
+                backgroundColor: _surface2,
+              ),
+              const SizedBox(height: 16),
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(tr('cancel')),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _summaryCard() {
+    Widget sideSummary(Side side) {
+      final moves = _analyses.where((a) => a.mover == side).toList();
+      final accuracy =
+          moves.isEmpty
+              ? 0.0
+              : moves.map((a) => a.accuracy).reduce((a, b) => a + b) /
+                  moves.length;
+      final counts = <MoveClass, int>{};
+      for (final move in moves) {
+        counts[move.cls] = (counts[move.cls] ?? 0) + 1;
+      }
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              width: 86,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    side == Side.white ? tr('white') : tr('black'),
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${tr('accuracy')} ${accuracy.toStringAsFixed(0)}',
+                    style: TextStyle(
+                      color: _ink.withValues(alpha: 0.65),
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final cls in MoveClass.values)
+                    if ((counts[cls] ?? 0) > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: classColor(cls).withValues(alpha: 0.18),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          '${classGlyph(cls)} ${counts[cls]}',
+                          style: TextStyle(
+                            color: classColor(cls),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            fontFamilyFallback: const [
+                              'Noto Sans Symbols',
+                              'Noto Sans Symbols 2',
+                            ],
+                          ),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 4, 12, 0),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: _surface1,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _ink.withValues(alpha: 0.07)),
+      ),
+      child: Column(
+        children: [sideSummary(Side.white), sideSummary(Side.black)],
+      ),
+    );
+  }
+
+  Widget _boardRow() {
+    final evalWhite = _evalWhiteAt(_index);
+    final whiteShare = winPercent(evalWhite) / 100.0;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final boardSize = constraints.maxWidth - 34;
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Container(
+                width: 20,
+                height: boardSize,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF3A3A3A),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: _ink.withValues(alpha: 0.15)),
+                ),
+                child: Column(
+                  children: [
+                    Expanded(
+                      flex: ((1 - whiteShare) * 1000).round(),
+                      child: const SizedBox(),
+                    ),
+                    Expanded(
+                      flex: (whiteShare * 1000).round(),
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          color: Color(0xFFF5F5F5),
+                          borderRadius: BorderRadius.vertical(
+                            bottom: Radius.circular(6),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Chessboard(
+                controller: _controller,
+                size: boardSize,
+                orientation: _orientation,
+                settings: const ChessboardSettings(
+                  enablePremoves: false,
+                  drawShape: DrawShapeOptions(enable: false),
+                  animationDuration: Duration(milliseconds: 200),
+                ),
+                shapes: _shapes(),
+                annotations: _annotations(),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _infoLine() {
+    final evalWhite = _evalWhiteAt(_index);
+    if (_index == 0) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        child: Row(
+          children: [
+            Text(
+              formatEval(evalWhite),
+              style: const TextStyle(
+                color: _accent,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              tr('startPosition'),
+              style: TextStyle(
+                color: _ink.withValues(alpha: 0.7),
+                fontSize: 14,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final analysis = _analyses[_index - 1];
+    final color = classColor(analysis.cls);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.18),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              classGlyph(analysis.cls),
+              style: TextStyle(
+                color: color,
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                fontFamilyFallback: const [
+                  'Noto Sans Symbols',
+                  'Noto Sans Symbols 2',
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Text(
+            '${analysis.san} · ${className(analysis.cls)}',
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            formatEval(evalWhite),
+            style: const TextStyle(
+              color: _accent,
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          if (!analysis.wasBest && analysis.bestSan.isNotEmpty) ...[
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                '${tr('bestWas')} ${analysis.bestSan}',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.65),
+                  fontSize: 13,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _controls() {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        IconButton(
+          onPressed: () => _goTo(0),
+          icon: const Icon(Icons.skip_previous),
+          color: _ink,
+        ),
+        IconButton(
+          onPressed: () => _goTo(_index - 1),
+          icon: const Icon(Icons.chevron_left, size: 30),
+          color: _ink,
+        ),
+        IconButton(
+          onPressed: () => _goTo(_index + 1),
+          icon: const Icon(Icons.chevron_right, size: 30),
+          color: _ink,
+        ),
+        IconButton(
+          onPressed: () => _goTo(_positions.length - 1),
+          icon: const Icon(Icons.skip_next),
+          color: _ink,
+        ),
+      ],
+    );
+  }
+
+  Widget _moveList() {
+    final rows = <Widget>[];
+    for (var moveNo = 0; moveNo * 2 < _analyses.length; moveNo++) {
+      final white = _analyses[moveNo * 2];
+      final black =
+          moveNo * 2 + 1 < _analyses.length ? _analyses[moveNo * 2 + 1] : null;
+      rows.add(
+        Row(
+          children: [
+            SizedBox(
+              width: 40,
+              child: Text(
+                '${moveNo + 1}.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: _ink.withValues(alpha: 0.55),
+                  fontSize: 14,
+                ),
+              ),
+            ),
+            Expanded(child: _moveCell(white, moveNo * 2 + 1)),
+            Expanded(
+              child:
+                  black == null
+                      ? const SizedBox()
+                      : _moveCell(black, moveNo * 2 + 2),
+            ),
+          ],
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      children: rows,
+    );
+  }
+
+  Widget _moveCell(MoveAnalysis analysis, int positionIndex) {
+    final selected = _index == positionIndex;
+    final color = classColor(analysis.cls);
+    return GestureDetector(
+      onTap: () => _goTo(positionIndex),
+      child: Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        decoration: BoxDecoration(
+          color: selected ? _surface2 : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border:
+              selected
+                  ? Border.all(color: _accent.withValues(alpha: 0.5))
+                  : null,
+        ),
+        child: Row(
+          children: [
+            Text(
+              analysis.san,
+              style: TextStyle(
+                color: _ink,
+                fontSize: 14.5,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text(
+              classGlyph(analysis.cls),
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                fontFamilyFallback: const [
+                  'Noto Sans Symbols',
+                  'Noto Sans Symbols 2',
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

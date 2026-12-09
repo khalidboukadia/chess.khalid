@@ -10,6 +10,7 @@ import 'engine.dart';
 import 'game.dart';
 import 'nearby.dart';
 import 'sound.dart';
+import 'analysis.dart';
 import 'l10n.dart';
 import 'storage.dart';
 
@@ -636,6 +637,15 @@ class _GamePageState extends State<GamePage> {
                 onRematch: _restart,
                 onDismiss: _dismissResult,
                 onMenu: () => Navigator.of(context).pop(),
+                onAnalysis:
+                    _game.movesUci.isEmpty
+                        ? null
+                        : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder:
+                                (_) => AnalysisPage(movesUci: _game.movesUci),
+                          ),
+                        ),
               ),
             if (_showSavePrompt)
               SavePromptOverlay(
@@ -767,6 +777,7 @@ class ResultOverlay extends StatefulWidget {
     required this.onRematch,
     required this.onDismiss,
     required this.onMenu,
+    this.onAnalysis,
   });
 
   /// The winning side, or null when the game was drawn.
@@ -778,6 +789,7 @@ class ResultOverlay extends StatefulWidget {
   final VoidCallback onRematch;
   final VoidCallback onDismiss;
   final VoidCallback onMenu;
+  final VoidCallback? onAnalysis;
 
   @override
   State<ResultOverlay> createState() => _ResultOverlayState();
@@ -824,6 +836,7 @@ class _ResultOverlayState extends State<ResultOverlay>
                   onRematch: widget.onRematch,
                   onDismiss: widget.onDismiss,
                   onMenu: widget.onMenu,
+                  onAnalysis: widget.onAnalysis,
                 ),
               ),
               const Spacer(),
@@ -834,6 +847,7 @@ class _ResultOverlayState extends State<ResultOverlay>
                 onRematch: widget.onRematch,
                 onDismiss: widget.onDismiss,
                 onMenu: widget.onMenu,
+                onAnalysis: widget.onAnalysis,
               ),
             ],
           ),
@@ -855,6 +869,7 @@ class _ResultCard extends StatelessWidget {
     required this.onRematch,
     required this.onDismiss,
     required this.onMenu,
+    this.onAnalysis,
   });
 
   final Side side;
@@ -863,6 +878,7 @@ class _ResultCard extends StatelessWidget {
   final VoidCallback onRematch;
   final VoidCallback onDismiss;
   final VoidCallback onMenu;
+  final VoidCallback? onAnalysis;
 
   bool get _isDraw => winner == null;
   bool get _isWin => winner == side;
@@ -937,6 +953,13 @@ class _ResultCard extends StatelessWidget {
                 style: TextButton.styleFrom(foregroundColor: foreground),
                 child: Text(tr('menu')),
               ),
+              if (onAnalysis != null)
+                TextButton.icon(
+                  onPressed: onAnalysis,
+                  icon: const Icon(Icons.analytics_outlined, size: 18),
+                  label: Text(tr('analysis')),
+                  style: TextButton.styleFrom(foregroundColor: foreground),
+                ),
             ],
           ),
         ],
@@ -1777,6 +1800,18 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   onRematch: _rematch,
                   onDismiss: () => setState(() => _resultDismissed = true),
                   onMenu: _leave,
+                  onAnalysis:
+                      _game.movesUci.isEmpty
+                          ? null
+                          : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder:
+                                  (_) => AnalysisPage(
+                                    movesUci: _game.movesUci,
+                                    perspective: _mySide,
+                                  ),
+                            ),
+                          ),
                 ),
               ),
           ],
@@ -2368,6 +2403,18 @@ class _AiGamePageState extends State<AiGamePage> {
                   onRematch: _restart,
                   onDismiss: () => setState(() => _resultDismissed = true),
                   onMenu: () => Navigator.of(context).pop(),
+                  onAnalysis:
+                      _game.movesUci.isEmpty
+                          ? null
+                          : () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder:
+                                  (_) => AnalysisPage(
+                                    movesUci: _game.movesUci,
+                                    perspective: _human,
+                                  ),
+                            ),
+                          ),
                 ),
               ),
           ],
