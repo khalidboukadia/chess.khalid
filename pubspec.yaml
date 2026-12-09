@@ -30,7 +30,7 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
-    - assets/logo_knight.png
+    - assets/app_icon.png
     - assets/win.png
     - assets/lose.png
     - assets/draw.png

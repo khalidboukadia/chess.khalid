@@ -22,8 +22,6 @@ const Color _accent = Color(0xFF35E07E);
 const Color _onAccent = Color(0xFF0B1610);
 const Color _ink = Colors.white;
 
-const String _buildLabel = 'flutter build 2026-12-06';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   langNotifier.value = AppLang.fromName(await GameStorage.loadLang());
@@ -199,19 +197,10 @@ class _HomePageState extends State<HomePage> {
                             children: [_LangButton()],
                           ),
                           const Spacer(),
-                          Container(
-                            width: 72,
-                            height: 72,
-                            decoration: const BoxDecoration(
-                              color: _accent,
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Image.asset(
-                              'assets/logo_knight.png',
-                              width: 32,
-                              height: 46,
-                            ),
+                          Image.asset(
+                            'assets/app_icon.png',
+                            width: 76,
+                            height: 76,
                           ),
                           const SizedBox(height: 16),
                           const Text(
@@ -256,26 +245,6 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ],
                           const Spacer(),
-                          TextButton(
-                            onPressed:
-                                () => showLicensePage(
-                                  context: context,
-                                  applicationName: 'Matewave',
-                                ),
-                            child: Text(
-                              tr('licenses'),
-                              style: TextStyle(
-                                color: _ink.withValues(alpha: 0.55),
-                              ),
-                            ),
-                          ),
-                          Text(
-                            _buildLabel,
-                            style: TextStyle(
-                              color: _ink.withValues(alpha: 0.35),
-                              fontSize: 11,
-                            ),
-                          ),
                         ],
                       ),
                     ),
@@ -633,7 +602,7 @@ class _GamePageState extends State<GamePage> {
               builder: (context, constraints) {
                 // The board takes the full width, but never more than the height
                 // left over by the bars around it, so the screen fits any phone.
-                const chromeHeight = 232.0;
+                const chromeHeight = 196.0;
                 final boardSize = math.min(
                   constraints.maxWidth,
                   math.max(0.0, constraints.maxHeight - chromeHeight),
@@ -651,7 +620,6 @@ class _GamePageState extends State<GamePage> {
                       onMove: _onMove,
                     ),
                     _playerBar(orientation, rotated: false),
-                    _statusLine(),
                     _historyStrip(),
                     const Spacer(),
                   ],
@@ -699,7 +667,6 @@ class _GamePageState extends State<GamePage> {
   /// One player's bar. The far player's bar is rotated so they can read it
   /// from their side of the phone.
   Widget _playerBar(Side side, {required bool rotated}) {
-    final isTurn = _game.turn == side && !_game.isGameOver;
     final bar = Container(
       color: _surface1,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -720,11 +687,6 @@ class _GamePageState extends State<GamePage> {
             sideName(side),
             style: const TextStyle(color: _ink, fontSize: 14),
           ),
-          if (isTurn)
-            Text(
-              _game.isCheck ? tr('checkSuffix') : tr('toMove'),
-              style: const TextStyle(color: _accent, fontSize: 14),
-            ),
           const Spacer(),
           IconButton(
             onPressed: _game.canUndo ? _undo : null,
@@ -732,30 +694,10 @@ class _GamePageState extends State<GamePage> {
             color: _ink,
             tooltip: tr('undo'),
           ),
-          IconButton(
-            onPressed: _restart,
-            icon: const Icon(Icons.refresh, size: 20),
-            color: _ink,
-            tooltip: tr('restart'),
-          ),
         ],
       ),
     );
     return rotated ? RotatedBox(quarterTurns: 2, child: bar) : bar;
-  }
-
-  Widget _statusLine() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Text(
-        localStatus(_game),
-        style: const TextStyle(
-          color: _accent,
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
   }
 
   Widget _historyStrip() {
@@ -1682,6 +1624,45 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     return true;
   }
 
+  Future<void> _confirmResign() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: _surface2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: Text(
+            tr('resign'),
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Text(
+            tr('resignConfirm'),
+            style: TextStyle(color: _ink.withValues(alpha: 0.75), fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(tr('cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(tr('resign')),
+            ),
+          ],
+        );
+      },
+    );
+    if (yes == true) {
+      _resign();
+    }
+  }
+
   void _resign() {
     if (_isOver) {
       return;
@@ -1724,7 +1705,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           children: [
             LayoutBuilder(
               builder: (context, constraints) {
-                const chromeHeight = 232.0;
+                const chromeHeight = 196.0;
                 final boardSize = math.min(
                   constraints.maxWidth,
                   math.max(0.0, constraints.maxHeight - chromeHeight),
@@ -1742,7 +1723,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                       onMove: _onMove,
                     ),
                     _bar(_mySide, you: true),
-                    _statusLine(),
                     _historyStrip(),
                     const Spacer(),
                   ],
@@ -1823,10 +1803,17 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         ),
         const SizedBox(width: 8),
         IconButton(
-          onPressed: _isOver ? null : _resign,
-          icon: const Icon(Icons.flag_outlined, size: 20),
+          onPressed: _isOver ? null : _confirmResign,
+          icon: const Icon(Icons.flag_outlined, size: 26),
           color: _ink,
           tooltip: tr('resign'),
+          style: IconButton.styleFrom(
+            backgroundColor: _surface2,
+            padding: const EdgeInsets.all(10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
         ),
         const SizedBox(width: 4),
       ],
@@ -1860,31 +1847,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               style: const TextStyle(color: _accent, fontSize: 14),
             ),
         ],
-      ),
-    );
-  }
-
-  Widget _statusLine() {
-    final String text;
-    if (_isOver) {
-      text =
-          _game.isGameOver
-              ? localStatus(_game)
-              : (_winner == _mySide ? tr('youWin') : tr('youLose'));
-    } else if (_game.turn == _mySide) {
-      text = tr('yourTurn');
-    } else {
-      text = tr('waitingFriend');
-    }
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Text(
-        text,
-        style: const TextStyle(
-          color: _accent,
-          fontSize: 17,
-          fontWeight: FontWeight.w600,
-        ),
       ),
     );
   }
@@ -2308,6 +2270,45 @@ class _AiGamePageState extends State<AiGamePage> {
     }
   }
 
+  Future<void> _confirmResign() async {
+    final yes = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          backgroundColor: _surface2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          title: Text(
+            tr('resign'),
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          content: Text(
+            tr('resignConfirm'),
+            style: TextStyle(color: _ink.withValues(alpha: 0.75), fontSize: 14),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(tr('cancel')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(tr('resign')),
+            ),
+          ],
+        );
+      },
+    );
+    if (yes == true) {
+      _resign();
+    }
+  }
+
   void _resign() {
     if (_isOver) {
       return;
@@ -2392,10 +2393,17 @@ class _AiGamePageState extends State<AiGamePage> {
         ),
         const SizedBox(width: 4),
         IconButton(
-          onPressed: _isOver ? null : _resign,
-          icon: const Icon(Icons.flag_outlined, size: 20),
+          onPressed: _isOver ? null : _confirmResign,
+          icon: const Icon(Icons.flag_outlined, size: 26),
           color: _ink,
           tooltip: tr('resign'),
+          style: IconButton.styleFrom(
+            backgroundColor: _surface2,
+            padding: const EdgeInsets.all(10),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
         ),
         const SizedBox(width: 4),
       ],

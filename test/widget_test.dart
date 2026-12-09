@@ -15,6 +15,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.byType(Chessboard), findsOneWidget);
-    expect(find.text('White to move'), findsOneWidget);
+    expect(find.text('White'), findsOneWidget);
+    expect(find.text('Black'), findsOneWidget);
   });
 }
