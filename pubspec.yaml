@@ -35,3 +35,9 @@ flutter:
     - assets/lose.png
     - assets/draw.png
     - assets/save.png
+    - assets/lang_ar.png
+    - assets/lang_tam.png
+  fonts:
+    - family: NotoTifinagh
+      fonts:
+        - asset: assets/fonts_tifinagh.ttf

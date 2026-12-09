@@ -18,10 +18,8 @@ class SavedGame {
   /// The game itself, rebuilt by replaying the saved moves.
   LocalGame toGame() => LocalGame.fromMoves(movesUci);
 
-  String encode() => jsonEncode({
-        'moves': movesUci,
-        'savedAt': savedAt.toIso8601String(),
-      });
+  String encode() =>
+      jsonEncode({'moves': movesUci, 'savedAt': savedAt.toIso8601String()});
 
   static SavedGame? decode(String? raw) {
     if (raw == null || raw.isEmpty) {
@@ -49,10 +47,7 @@ class GameStorage {
   static const MethodChannel _channel = MethodChannel('matewave/storage');
 
   static Future<void> save(LocalGame game) async {
-    final saved = SavedGame(
-      movesUci: game.movesUci,
-      savedAt: DateTime.now(),
-    );
+    final saved = SavedGame(movesUci: game.movesUci, savedAt: DateTime.now());
     try {
       await _channel.invokeMethod<void>('save', saved.encode());
     } on MissingPluginException {
@@ -80,6 +75,28 @@ class GameStorage {
       // No native bridge on this platform.
     } on PlatformException {
       // Storage unavailable.
+    }
+  }
+
+  /// Remembers the chosen UI language ('en' / 'ar' / 'zgh'). Never throws.
+  static Future<void> saveLang(String lang) async {
+    try {
+      await _channel.invokeMethod<void>('saveLang', lang);
+    } on MissingPluginException {
+      // No native bridge on this platform.
+    } on PlatformException {
+      // Storage unavailable.
+    }
+  }
+
+  /// The stored UI language name, or null when none was chosen.
+  static Future<String?> loadLang() async {
+    try {
+      return await _channel.invokeMethod<String>('loadLang');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
     }
   }
 }

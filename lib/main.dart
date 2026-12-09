@@ -10,6 +10,7 @@ import 'engine.dart';
 import 'game.dart';
 import 'nearby.dart';
 import 'sound.dart';
+import 'l10n.dart';
 import 'storage.dart';
 
 // The Matewave palette, carried over from the previous (Kotlin) app so the
@@ -23,7 +24,9 @@ const Color _ink = Colors.white;
 
 const String _buildLabel = 'flutter build 2026-12-06';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  langNotifier.value = AppLang.fromName(await GameStorage.loadLang());
   runApp(const MatewaveApp());
 }
 
@@ -57,16 +60,67 @@ final ThemeData matewaveTheme = ThemeData(
   ),
 );
 
+/// The theme for [lang]: Tamazight gets the bundled Tifinagh font,
+/// since not every phone ships one.
+ThemeData themeForLang(AppLang lang) =>
+    lang == AppLang.zgh
+        ? matewaveTheme.copyWith(
+          textTheme: matewaveTheme.textTheme.apply(fontFamily: 'NotoTifinagh'),
+        )
+        : matewaveTheme;
+
+/// The status line in the current language (game.dart stays in English;
+/// this mirrors its wording).
+String localStatus(LocalGame game) {
+  if (game.isCheckmate) {
+    final winner = game.turn.opposite;
+    return '${tr('checkmate')} · ${tr(winner == Side.white ? 'white' : 'black')}${tr('winsSuffix')}';
+  }
+  if (game.isStalemate) {
+    return '${tr('stalemate')} · ${tr('draw')}';
+  }
+  if (game.isDraw) {
+    return tr('draw');
+  }
+  final toMove =
+      game.turn == Side.white ? tr('whiteToMove') : tr('blackToMove');
+  return game.isCheck ? '${tr('checkWord')} · $toMove' : toMove;
+}
+
+/// A level's name in the current language.
+String levelName(AiLevel level) => tr(switch (level) {
+  AiLevel.easy => 'easy',
+  AiLevel.medium => 'medium',
+  AiLevel.hard => 'hard',
+});
+
+/// A side's name in the current language.
+String sideName(Side side) => tr(side == Side.white ? 'white' : 'black');
+
 class MatewaveApp extends StatelessWidget {
   const MatewaveApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Matewave — Local Chess',
-      debugShowCheckedModeBanner: false,
-      theme: matewaveTheme,
-      home: const HomePage(),
+    return ValueListenableBuilder<AppLang>(
+      valueListenable: langNotifier,
+      builder:
+          // The key makes a language switch rebuild the whole app in the
+          // new language: route contents do not rebuild on a theme change
+          // alone, and the switcher lives on the home page anyway.
+          (context, lang, _) => MaterialApp(
+            key: ValueKey(lang),
+            title: 'Matewave — Local Chess',
+            debugShowCheckedModeBanner: false,
+            theme: themeForLang(lang),
+            builder:
+                (context, child) => Directionality(
+                  textDirection:
+                      lang.isRtl ? TextDirection.rtl : TextDirection.ltr,
+                  child: child!,
+                ),
+            home: const HomePage(),
+          ),
     );
   }
 }
@@ -129,6 +183,7 @@ class _HomePageState extends State<HomePage> {
                       ),
                       child: Column(
                         children: [
+                          const _LangSwitcher(),
                           const Spacer(),
                           Container(
                             width: 72,
@@ -194,7 +249,7 @@ class _HomePageState extends State<HomePage> {
                                   applicationName: 'Matewave',
                                 ),
                             child: Text(
-                              'Licenses',
+                              tr('licenses'),
                               style: TextStyle(
                                 color: _ink.withValues(alpha: 0.55),
                               ),
@@ -286,17 +341,17 @@ class _LocalChessCardState extends State<_LocalChessCard> {
                   height: 104,
                 ),
               ),
-              const Positioned(
+              Positioned(
                 left: 20,
                 top: 0,
                 bottom: 0,
-                width: 220,
+                width: 200,
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Local Chess',
+                      tr('localChess'),
                       style: TextStyle(
                         color: _onAccent,
                         fontSize: 24,
@@ -306,8 +361,11 @@ class _LocalChessCardState extends State<_LocalChessCard> {
                     ),
                     SizedBox(height: 6),
                     Text(
-                      'Face to face on one screen',
-                      style: TextStyle(color: Color(0xB30B1610), fontSize: 15),
+                      tr('localChessSub'),
+                      style: const TextStyle(
+                        color: Color(0xB30B1610),
+                        fontSize: 15,
+                      ),
                     ),
                   ],
                 ),
@@ -377,16 +435,16 @@ class _SavedGameCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Saved game',
-                      style: TextStyle(
+                    Text(
+                      tr('savedGame'),
+                      style: const TextStyle(
                         color: _ink,
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     Text(
-                      '${saved.moveCount} moves · $_when',
+                      '${saved.moveCount} ${tr('moves')} · $_when',
                       style: TextStyle(
                         color: _ink.withValues(alpha: 0.55),
                         fontSize: 13,
@@ -395,15 +453,18 @@ class _SavedGameCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const Text(
-                'Resume',
-                style: TextStyle(color: _accent, fontWeight: FontWeight.w600),
+              Text(
+                tr('resume'),
+                style: const TextStyle(
+                  color: _accent,
+                  fontWeight: FontWeight.w600,
+                ),
               ),
               IconButton(
                 onPressed: onDelete,
                 icon: const Icon(Icons.delete_outline, size: 20),
                 color: _ink.withValues(alpha: 0.55),
-                tooltip: 'Discard saved game',
+                tooltip: tr('discardSaved'),
               ),
             ],
           ),
@@ -585,8 +646,8 @@ class _GamePageState extends State<GamePage> {
                 winner: _game.winner,
                 reason:
                     _game.isCheckmate
-                        ? 'Checkmate'
-                        : (_game.isStalemate ? 'Stalemate' : 'Draw'),
+                        ? tr('checkmate')
+                        : (_game.isStalemate ? tr('stalemate') : tr('draw')),
                 onRematch: _restart,
                 onDismiss: _dismissResult,
                 onMenu: () => Navigator.of(context).pop(),
@@ -610,7 +671,7 @@ class _GamePageState extends State<GamePage> {
         TextButton.icon(
           onPressed: _onMenuPressed,
           icon: const Icon(Icons.arrow_back, size: 18),
-          label: const Text('Menu'),
+          label: Text(tr('menu')),
           style: TextButton.styleFrom(foregroundColor: _ink),
         ),
         const Spacer(),
@@ -639,12 +700,12 @@ class _GamePageState extends State<GamePage> {
           ),
           const SizedBox(width: 8),
           Text(
-            side == Side.white ? 'White' : 'Black',
+            sideName(side),
             style: const TextStyle(color: _ink, fontSize: 14),
           ),
           if (isTurn)
             Text(
-              _game.isCheck ? ' · check!' : ' · to move',
+              _game.isCheck ? tr('checkSuffix') : tr('toMove'),
               style: const TextStyle(color: _accent, fontSize: 14),
             ),
           const Spacer(),
@@ -652,13 +713,13 @@ class _GamePageState extends State<GamePage> {
             onPressed: _game.canUndo ? _undo : null,
             icon: const Icon(Icons.undo, size: 20),
             color: _ink,
-            tooltip: 'Undo',
+            tooltip: tr('undo'),
           ),
           IconButton(
             onPressed: _restart,
             icon: const Icon(Icons.refresh, size: 20),
             color: _ink,
-            tooltip: 'Restart',
+            tooltip: tr('restart'),
           ),
         ],
       ),
@@ -670,7 +731,7 @@ class _GamePageState extends State<GamePage> {
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Text(
-        _game.statusText,
+        localStatus(_game),
         style: const TextStyle(
           color: _accent,
           fontSize: 17,
@@ -689,7 +750,7 @@ class _GamePageState extends State<GamePage> {
       child:
           sans.isEmpty
               ? Text(
-                'No moves yet',
+                tr('noMovesYet'),
                 style: TextStyle(color: _ink.withValues(alpha: 0.4)),
               )
               : ListView.builder(
@@ -853,7 +914,8 @@ class _ResultCard extends StatelessWidget {
           ? 'assets/draw.png'
           : (_isWin ? 'assets/win.png' : 'assets/lose.png');
 
-  String get _title => _isDraw ? 'Draw' : (_isWin ? 'You win!' : 'You lose');
+  String get _title =>
+      _isDraw ? tr('draw') : (_isWin ? tr('youWin') : tr('youLose'));
 
   @override
   Widget build(BuildContext context) {
@@ -885,7 +947,7 @@ class _ResultCard extends StatelessWidget {
             ),
           ),
           Text(
-            '${side == Side.white ? 'White' : 'Black'} · $reason',
+            '${sideName(side)} · $reason',
             style: TextStyle(
               color: foreground.withValues(alpha: 0.75),
               fontSize: 14,
@@ -903,18 +965,18 @@ class _ResultCard extends StatelessWidget {
                   backgroundColor: _celebrated ? _onAccent : _accent,
                   foregroundColor: _celebrated ? _accent : _onAccent,
                 ),
-                child: const Text('Rematch'),
+                child: Text(tr('rematch')),
               ),
               const SizedBox(width: 8),
               TextButton(
                 onPressed: onDismiss,
                 style: TextButton.styleFrom(foregroundColor: foreground),
-                child: const Text('View board'),
+                child: Text(tr('viewBoard')),
               ),
               TextButton(
                 onPressed: onMenu,
                 style: TextButton.styleFrom(foregroundColor: foreground),
-                child: const Text('Menu'),
+                child: Text(tr('menu')),
               ),
             ],
           ),
@@ -959,8 +1021,8 @@ class SavePromptOverlay extends StatelessWidget {
           children: [
             Image.asset('assets/save.png', height: 96),
             const SizedBox(height: 8),
-            const Text(
-              'Save this game?',
+            Text(
+              tr('saveTitle'),
               style: TextStyle(
                 color: _onAccent,
                 fontSize: 24,
@@ -968,7 +1030,7 @@ class SavePromptOverlay extends StatelessWidget {
               ),
             ),
             Text(
-              '$moveCount moves played',
+              '$moveCount ${tr('movesPlayed')}',
               style: TextStyle(
                 color: _onAccent.withValues(alpha: 0.75),
                 fontSize: 14,
@@ -986,18 +1048,18 @@ class SavePromptOverlay extends StatelessWidget {
                     backgroundColor: _onAccent,
                     foregroundColor: _accent,
                   ),
-                  child: const Text('Save'),
+                  child: Text(tr('save')),
                 ),
                 const SizedBox(width: 8),
                 TextButton(
                   onPressed: onDiscard,
                   style: TextButton.styleFrom(foregroundColor: _onAccent),
-                  child: const Text("Don't save"),
+                  child: Text(tr('dontSave')),
                 ),
                 TextButton(
                   onPressed: onCancel,
                   style: TextButton.styleFrom(foregroundColor: _onAccent),
-                  child: const Text('Keep playing'),
+                  child: Text(tr('keepPlaying')),
                 ),
               ],
             ),
@@ -1082,6 +1144,79 @@ class _ListCard extends StatelessWidget {
   }
 }
 
+/// The home page's language switcher: an EN chip plus the ع and ⵣ icons
+/// the owner provided. The choice is remembered on the phone.
+class _LangSwitcher extends StatelessWidget {
+  const _LangSwitcher();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        _LangChip(label: 'EN', lang: AppLang.en),
+        const SizedBox(width: 10),
+        _LangChip(image: 'assets/lang_ar.png', lang: AppLang.ar),
+        const SizedBox(width: 10),
+        _LangChip(image: 'assets/lang_tam.png', lang: AppLang.zgh),
+      ],
+    );
+  }
+}
+
+class _LangChip extends StatelessWidget {
+  const _LangChip({this.label, this.image, required this.lang});
+
+  final String? label;
+  final String? image;
+  final AppLang lang;
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = langNotifier.value == lang;
+    return Material(
+      color: selected ? _accent : _surface1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side:
+            selected
+                ? BorderSide.none
+                : BorderSide(color: _ink.withValues(alpha: 0.07)),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () {
+          langNotifier.value = lang;
+          GameStorage.saveLang(lang.name);
+        },
+        child: SizedBox(
+          width: 52,
+          height: 44,
+          child: Center(
+            child:
+                image != null
+                    ? Image.asset(
+                      image!,
+                      width: 24,
+                      height: 24,
+                      color: selected ? _onAccent : _ink,
+                      colorBlendMode: BlendMode.srcIn,
+                    )
+                    : Text(
+                      label!,
+                      style: TextStyle(
+                        color: selected ? _onAccent : _ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TwoPhonesCard extends StatelessWidget {
   const _TwoPhonesCard({required this.onTap});
 
@@ -1091,8 +1226,8 @@ class _TwoPhonesCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ListCard(
       leading: const Icon(Icons.smartphone, color: _accent, size: 24),
-      title: 'Two phones',
-      subtitle: 'Each player on his own phone · offline',
+      title: tr('twoPhones'),
+      subtitle: tr('twoPhonesSub'),
       onTap: onTap,
     );
   }
@@ -1111,8 +1246,7 @@ class _LobbyPageState extends State<LobbyPage> {
   final NearbyBridge _bridge = NearbyBridge.instance;
   StreamSubscription<NearbyEvent>? _sub;
   final List<({String id, String name})> _found = [];
-  String _status =
-      'One of you hosts the game and plays White; the other joins and plays Black.';
+  String _status = tr('lobbyExplain');
   bool _searching = false;
   bool _isHost = false;
   bool _navigated = false;
@@ -1140,7 +1274,7 @@ class _LobbyPageState extends State<LobbyPage> {
       case 'found':
         setState(() {
           if (event.id != null && !_found.any((f) => f.id == event.id)) {
-            _found.add((id: event.id!, name: event.name ?? 'Phone'));
+            _found.add((id: event.id!, name: event.name ?? tr('phone')));
           }
         });
       case 'lost':
@@ -1148,7 +1282,7 @@ class _LobbyPageState extends State<LobbyPage> {
       case 'connected':
         _goToGame();
       case 'disconnected':
-        setState(() => _status = 'Connection dropped. Try again.');
+        setState(() => _status = tr('connectionDropped'));
     }
   }
 
@@ -1168,36 +1302,27 @@ class _LobbyPageState extends State<LobbyPage> {
 
   Future<void> _host() async {
     if (!await _bridge.ensurePermissions()) {
-      setState(
-        () =>
-            _status =
-                'Permission needed: allow Nearby devices / Location so the phones can find each other.',
-      );
+      setState(() => _status = tr('permissionNeeded'));
       return;
     }
     _isHost = true;
-    await _bridge.startHost('Host (White)');
+    await _bridge.startHost('${tr('hostWord')} (${tr('white')})');
     setState(() {
       _searching = true;
-      _status =
-          'Waiting for your friend… tell him to open Two phones and tap "Join a game".';
+      _status = tr('waitingHost');
     });
   }
 
   Future<void> _join() async {
     if (!await _bridge.ensurePermissions()) {
-      setState(
-        () =>
-            _status =
-                'Permission needed: allow Nearby devices / Location so the phones can find each other.',
-      );
+      setState(() => _status = tr('permissionNeeded'));
       return;
     }
     _isHost = false;
-    await _bridge.startJoin('Guest (Black)');
+    await _bridge.startJoin('${tr('guestWord')} (${tr('black')})');
     setState(() {
       _searching = true;
-      _status = 'Searching for games near you…';
+      _status = tr('searching');
     });
   }
 
@@ -1206,8 +1331,7 @@ class _LobbyPageState extends State<LobbyPage> {
     setState(() {
       _searching = false;
       _found.clear();
-      _status =
-          'One of you hosts the game and plays White; the other joins and plays Black.';
+      _status = tr('lobbyExplain');
     });
   }
 
@@ -1225,14 +1349,14 @@ class _LobbyPageState extends State<LobbyPage> {
                   TextButton.icon(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.arrow_back, size: 18),
-                    label: const Text('Menu'),
+                    label: Text(tr('menu')),
                     style: TextButton.styleFrom(foregroundColor: _ink),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Two phones',
+              Text(
+                tr('twoPhones'),
                 style: TextStyle(
                   color: _ink,
                   fontSize: 26,
@@ -1241,7 +1365,7 @@ class _LobbyPageState extends State<LobbyPage> {
               ),
               const SizedBox(height: 6),
               Text(
-                'No internet needed — the phones connect directly.',
+                tr('lobbyNoInternet'),
                 style: TextStyle(
                   color: _ink.withValues(alpha: 0.55),
                   fontSize: 14,
@@ -1257,7 +1381,7 @@ class _LobbyPageState extends State<LobbyPage> {
                 FilledButton.icon(
                   onPressed: _host,
                   icon: const Icon(Icons.wifi_tethering, size: 20),
-                  label: const Text('Host a game · play White'),
+                  label: Text(tr('hostGame')),
                   style: FilledButton.styleFrom(
                     backgroundColor: _accent,
                     foregroundColor: _onAccent,
@@ -1268,7 +1392,7 @@ class _LobbyPageState extends State<LobbyPage> {
                 FilledButton.icon(
                   onPressed: _join,
                   icon: const Icon(Icons.search, size: 20),
-                  label: const Text('Join a game · play Black'),
+                  label: Text(tr('joinGame')),
                   style: FilledButton.styleFrom(
                     backgroundColor: _surface2,
                     foregroundColor: _ink,
@@ -1282,7 +1406,7 @@ class _LobbyPageState extends State<LobbyPage> {
                         _found.isEmpty
                             ? Center(
                               child: Text(
-                                'No games found yet…',
+                                tr('noGamesFound'),
                                 style: TextStyle(
                                   color: _ink.withValues(alpha: 0.5),
                                 ),
@@ -1308,7 +1432,7 @@ class _LobbyPageState extends State<LobbyPage> {
                                         setState(
                                           () =>
                                               _status =
-                                                  'Connecting to ${f.name}…',
+                                                  '${tr('connectingTo')} ${f.name}…',
                                         );
                                         _bridge.connect(f.id);
                                       },
@@ -1346,7 +1470,7 @@ class _LobbyPageState extends State<LobbyPage> {
                                                     ),
                                                   ),
                                                   Text(
-                                                    'Tap to connect',
+                                                    tr('tapToConnect'),
                                                     style: TextStyle(
                                                       color: _ink.withValues(
                                                         alpha: 0.55,
@@ -1381,7 +1505,7 @@ class _LobbyPageState extends State<LobbyPage> {
                 TextButton(
                   onPressed: _cancelSearch,
                   style: TextButton.styleFrom(foregroundColor: _ink),
-                  child: const Text('Cancel'),
+                  child: Text(tr('cancel')),
                 ),
               ],
             ],
@@ -1422,15 +1546,15 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       _resignedBy != null ? _resignedBy!.opposite : _game.winner;
   String get _reason {
     if (_resignedBy != null) {
-      return 'Resignation';
+      return tr('resignation');
     }
     if (_game.isCheckmate) {
-      return 'Checkmate';
+      return tr('checkmate');
     }
     if (_game.isStalemate) {
-      return 'Stalemate';
+      return tr('stalemate');
     }
-    return 'Draw';
+    return tr('draw');
   }
 
   @override
@@ -1627,8 +1751,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Text(
-                        'Your friend left the game',
+                      Text(
+                        tr('friendLeft'),
                         style: TextStyle(
                           color: _ink,
                           fontSize: 20,
@@ -1642,7 +1766,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                           backgroundColor: _accent,
                           foregroundColor: _onAccent,
                         ),
-                        child: const Text('Back to menu'),
+                        child: Text(tr('backToMenu')),
                       ),
                     ],
                   ),
@@ -1674,14 +1798,14 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         TextButton.icon(
           onPressed: _leave,
           icon: const Icon(Icons.arrow_back, size: 18),
-          label: const Text('Menu'),
+          label: Text(tr('menu')),
           style: TextButton.styleFrom(foregroundColor: _ink),
         ),
         const Spacer(),
         const Icon(Icons.circle, size: 9, color: _accent),
         const SizedBox(width: 6),
         Text(
-          'Connected',
+          tr('connected'),
           style: TextStyle(color: _ink.withValues(alpha: 0.7), fontSize: 12),
         ),
         const SizedBox(width: 8),
@@ -1689,7 +1813,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           onPressed: _isOver ? null : _resign,
           icon: const Icon(Icons.flag_outlined, size: 20),
           color: _ink,
-          tooltip: 'Resign',
+          tooltip: tr('resign'),
         ),
         const SizedBox(width: 4),
       ],
@@ -1714,14 +1838,12 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           ),
           const SizedBox(width: 8),
           Text(
-            you
-                ? 'You (${side == Side.white ? 'White' : 'Black'})'
-                : (side == Side.white ? 'White' : 'Black'),
+            you ? '${tr('you')} (${sideName(side)})' : sideName(side),
             style: const TextStyle(color: _ink, fontSize: 14),
           ),
           if (isTurn)
             Text(
-              _game.isCheck ? ' · check!' : ' · to move',
+              _game.isCheck ? tr('checkSuffix') : tr('toMove'),
               style: const TextStyle(color: _accent, fontSize: 14),
             ),
         ],
@@ -1734,12 +1856,12 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     if (_isOver) {
       text =
           _game.isGameOver
-              ? _game.statusText
-              : (_winner == _mySide ? 'You win!' : 'You lose');
+              ? localStatus(_game)
+              : (_winner == _mySide ? tr('youWin') : tr('youLose'));
     } else if (_game.turn == _mySide) {
-      text = 'Your turn';
+      text = tr('yourTurn');
     } else {
-      text = 'Waiting for your friend…';
+      text = tr('waitingFriend');
     }
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -1763,7 +1885,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       child:
           sans.isEmpty
               ? Text(
-                'No moves yet',
+                tr('noMovesYet'),
                 style: TextStyle(color: _ink.withValues(alpha: 0.4)),
               )
               : ListView.builder(
@@ -1818,8 +1940,8 @@ class _AiCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return _ListCard(
       leading: const Icon(Icons.smart_toy_outlined, color: _accent, size: 24),
-      title: 'Play vs AI',
-      subtitle: 'Built-in engine · three levels · offline',
+      title: tr('playVsAi'),
+      subtitle: tr('playVsAiSub'),
       onTap: onTap,
     );
   }
@@ -1851,14 +1973,14 @@ class _AiSetupPageState extends State<AiSetupPage> {
                   TextButton.icon(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.arrow_back, size: 18),
-                    label: const Text('Menu'),
+                    label: Text(tr('menu')),
                     style: TextButton.styleFrom(foregroundColor: _ink),
                   ),
                 ],
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Play vs AI',
+              Text(
+                tr('playVsAi'),
                 style: TextStyle(
                   color: _ink,
                   fontSize: 26,
@@ -1867,7 +1989,7 @@ class _AiSetupPageState extends State<AiSetupPage> {
               ),
               const SizedBox(height: 6),
               Text(
-                'The engine lives inside the app — no internet, no downloads.',
+                tr('aiSetupSub'),
                 style: TextStyle(
                   color: _ink.withValues(alpha: 0.55),
                   fontSize: 14,
@@ -1875,7 +1997,7 @@ class _AiSetupPageState extends State<AiSetupPage> {
               ),
               const SizedBox(height: 32),
               Text(
-                'Play as',
+                tr('playAs'),
                 style: TextStyle(
                   color: _ink.withValues(alpha: 0.7),
                   fontSize: 14,
@@ -1886,13 +2008,13 @@ class _AiSetupPageState extends State<AiSetupPage> {
               Row(
                 children: [
                   _choiceButton(
-                    label: 'White',
+                    label: tr('white'),
                     selected: _side == Side.white,
                     onTap: () => setState(() => _side = Side.white),
                   ),
                   const SizedBox(width: 10),
                   _choiceButton(
-                    label: 'Black',
+                    label: tr('black'),
                     selected: _side == Side.black,
                     onTap: () => setState(() => _side = Side.black),
                   ),
@@ -1900,7 +2022,7 @@ class _AiSetupPageState extends State<AiSetupPage> {
               ),
               const SizedBox(height: 24),
               Text(
-                'Difficulty',
+                tr('difficulty'),
                 style: TextStyle(
                   color: _ink.withValues(alpha: 0.7),
                   fontSize: 14,
@@ -1912,7 +2034,7 @@ class _AiSetupPageState extends State<AiSetupPage> {
                 children: [
                   for (final level in AiLevel.values) ...[
                     _choiceButton(
-                      label: level.label,
+                      label: levelName(level),
                       selected: _level == level,
                       onTap: () => setState(() => _level = level),
                     ),
@@ -1935,8 +2057,8 @@ class _AiSetupPageState extends State<AiSetupPage> {
                   foregroundColor: _onAccent,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                child: const Text(
-                  'Start game',
+                child: Text(
+                  tr('startGame'),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
@@ -2009,15 +2131,15 @@ class _AiGamePageState extends State<AiGamePage> {
   Side? get _winner => _resigned ? _engineSide : _game.winner;
   String get _reason {
     if (_resigned) {
-      return 'Resignation';
+      return tr('resignation');
     }
     if (_game.isCheckmate) {
-      return 'Checkmate';
+      return tr('checkmate');
     }
     if (_game.isStalemate) {
-      return 'Stalemate';
+      return tr('stalemate');
     }
-    return 'Draw';
+    return tr('draw');
   }
 
   @override
@@ -2241,12 +2363,12 @@ class _AiGamePageState extends State<AiGamePage> {
         TextButton.icon(
           onPressed: () => Navigator.of(context).pop(),
           icon: const Icon(Icons.arrow_back, size: 18),
-          label: const Text('Menu'),
+          label: Text(tr('menu')),
           style: TextButton.styleFrom(foregroundColor: _ink),
         ),
         const Spacer(),
         Text(
-          'AI · ${widget.level.label}',
+          '${tr('aiWord')} · ${levelName(widget.level)}',
           style: TextStyle(color: _ink.withValues(alpha: 0.6), fontSize: 13),
         ),
         const SizedBox(width: 4),
@@ -2254,7 +2376,7 @@ class _AiGamePageState extends State<AiGamePage> {
           onPressed: _isOver ? null : _resign,
           icon: const Icon(Icons.flag_outlined, size: 20),
           color: _ink,
-          tooltip: 'Resign',
+          tooltip: tr('resign'),
         ),
         const SizedBox(width: 4),
       ],
@@ -2281,13 +2403,13 @@ class _AiGamePageState extends State<AiGamePage> {
           const SizedBox(width: 8),
           Text(
             isEngine
-                ? 'AI (${side == Side.white ? 'White' : 'Black'})'
-                : 'You (${side == Side.white ? 'White' : 'Black'})',
+                ? '${tr('aiWord')} (${sideName(side)})'
+                : '${tr('you')} (${sideName(side)})',
             style: const TextStyle(color: _ink, fontSize: 14),
           ),
           if (isTurn)
             Text(
-              _game.isCheck ? ' · check!' : ' · to move',
+              _game.isCheck ? tr('checkSuffix') : tr('toMove'),
               style: const TextStyle(color: _accent, fontSize: 14),
             ),
           const Spacer(),
@@ -2296,13 +2418,13 @@ class _AiGamePageState extends State<AiGamePage> {
               onPressed: _game.canUndo && !_thinking ? _undo : null,
               icon: const Icon(Icons.undo, size: 20),
               color: _ink,
-              tooltip: 'Undo',
+              tooltip: tr('undo'),
             ),
             IconButton(
               onPressed: _thinking ? null : _restart,
               icon: const Icon(Icons.refresh, size: 20),
               color: _ink,
-              tooltip: 'Restart',
+              tooltip: tr('restart'),
             ),
           ],
         ],
@@ -2315,12 +2437,12 @@ class _AiGamePageState extends State<AiGamePage> {
     if (_isOver) {
       text =
           _game.isGameOver
-              ? _game.statusText
-              : (_winner == _human ? 'You win!' : 'You lose');
+              ? localStatus(_game)
+              : (_winner == _human ? tr('youWin') : tr('youLose'));
     } else if (_thinking) {
-      text = 'AI is thinking…';
+      text = tr('aiThinking');
     } else {
-      text = 'Your turn';
+      text = tr('yourTurn');
     }
     return Padding(
       padding: const EdgeInsets.only(top: 10),
@@ -2344,7 +2466,7 @@ class _AiGamePageState extends State<AiGamePage> {
       child:
           sans.isEmpty
               ? Text(
-                'No moves yet',
+                tr('noMovesYet'),
                 style: TextStyle(color: _ink.withValues(alpha: 0.4)),
               )
               : ListView.builder(

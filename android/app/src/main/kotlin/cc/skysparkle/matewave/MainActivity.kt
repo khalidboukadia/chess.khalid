@@ -197,6 +197,13 @@ class MainActivity : FlutterActivity() {
                         prefs.edit().remove("saved_game").apply()
                         result.success(null)
                     }
+                    "saveLang" -> {
+                        prefs.edit()
+                            .putString("ui_lang", call.arguments as? String)
+                            .apply()
+                        result.success(null)
+                    }
+                    "loadLang" -> result.success(prefs.getString("ui_lang", null))
                     else -> result.notImplemented()
                 }
             }
