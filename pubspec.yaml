@@ -35,9 +35,15 @@ flutter:
     - assets/lose.png
     - assets/draw.png
     - assets/save.png
-    - assets/lang_ar.png
-    - assets/lang_tam.png
+    - assets/lang_icon.png
   fonts:
-    - family: NotoTifinagh
+    - family: Alphazet
       fonts:
-        - asset: assets/fonts_tifinagh.ttf
+        - asset: assets/fonts_alphazet_light.ttf
+          weight: 300
+        - asset: assets/fonts_alphazet_semibold.ttf
+          weight: 600
+    - family: RamisArabic
+      fonts:
+        - asset: assets/fonts_ramis.otf
+          weight: 500

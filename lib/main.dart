@@ -60,14 +60,25 @@ final ThemeData matewaveTheme = ThemeData(
   ),
 );
 
-/// The theme for [lang]: Tamazight gets the bundled Tifinagh font,
-/// since not every phone ships one.
-ThemeData themeForLang(AppLang lang) =>
-    lang == AppLang.zgh
-        ? matewaveTheme.copyWith(
-          textTheme: matewaveTheme.textTheme.apply(fontFamily: 'NotoTifinagh'),
-        )
-        : matewaveTheme;
+/// The theme for [lang], with the owner's bundled fonts: Alphazet for
+/// English, Ramis Arabic for Arabic.
+ThemeData themeForLang(AppLang lang) {
+  final family = lang == AppLang.ar ? 'RamisArabic' : 'Alphazet';
+  return matewaveTheme.copyWith(
+    textTheme: matewaveTheme.textTheme.apply(fontFamily: family),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        minimumSize: const Size(0, 48),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        textStyle: TextStyle(
+          fontFamily: family,
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ),
+  );
+}
 
 /// The status line in the current language (game.dart stays in English;
 /// this mirrors its wording).
@@ -183,7 +194,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                       child: Column(
                         children: [
-                          const _LangSwitcher(),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [_LangButton()],
+                          ),
                           const Spacer(),
                           Container(
                             width: 72,
@@ -1144,73 +1158,62 @@ class _ListCard extends StatelessWidget {
   }
 }
 
-/// The home page's language switcher: an EN chip plus the ع and ⵣ icons
-/// the owner provided. The choice is remembered on the phone.
-class _LangSwitcher extends StatelessWidget {
-  const _LangSwitcher();
+/// The language switcher: the owner's language icon, small in the home
+/// page's top corner. Tapping it opens the language menu; the choice is
+/// remembered on the phone.
+class _LangButton extends StatelessWidget {
+  const _LangButton();
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        _LangChip(label: 'EN', lang: AppLang.en),
-        const SizedBox(width: 10),
-        _LangChip(image: 'assets/lang_ar.png', lang: AppLang.ar),
-        const SizedBox(width: 10),
-        _LangChip(image: 'assets/lang_tam.png', lang: AppLang.zgh),
-      ],
-    );
-  }
-}
-
-class _LangChip extends StatelessWidget {
-  const _LangChip({this.label, this.image, required this.lang});
-
-  final String? label;
-  final String? image;
-  final AppLang lang;
-
-  @override
-  Widget build(BuildContext context) {
-    final selected = langNotifier.value == lang;
-    return Material(
-      color: selected ? _accent : _surface1,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side:
-            selected
-                ? BorderSide.none
-                : BorderSide(color: _ink.withValues(alpha: 0.07)),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () {
-          langNotifier.value = lang;
-          GameStorage.saveLang(lang.name);
-        },
-        child: SizedBox(
-          width: 52,
-          height: 44,
-          child: Center(
-            child:
-                image != null
-                    ? Image.asset(
-                      image!,
-                      width: 24,
-                      height: 24,
-                      color: selected ? _onAccent : _ink,
-                      colorBlendMode: BlendMode.srcIn,
-                    )
-                    : Text(
-                      label!,
+    final current = langNotifier.value;
+    return PopupMenuButton<AppLang>(
+      tooltip: '',
+      color: _surface2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      onSelected: (lang) {
+        langNotifier.value = lang;
+        GameStorage.saveLang(lang.name);
+      },
+      itemBuilder:
+          (context) => [
+            for (final lang in AppLang.values)
+              PopupMenuItem<AppLang>(
+                value: lang,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      lang == AppLang.ar ? 'العربية' : 'English',
                       style: TextStyle(
-                        color: selected ? _onAccent : _ink,
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        color: lang == current ? _accent : _ink,
+                        fontWeight:
+                            lang == current ? FontWeight.w700 : FontWeight.w400,
                       ),
                     ),
-          ),
+                    if (lang == current) ...[
+                      const SizedBox(width: 10),
+                      const Icon(Icons.check, size: 18, color: _accent),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: _surface1,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _ink.withValues(alpha: 0.07)),
+        ),
+        alignment: Alignment.center,
+        child: Image.asset(
+          'assets/lang_icon.png',
+          width: 24,
+          height: 24,
+          color: _ink,
+          colorBlendMode: BlendMode.srcIn,
         ),
       ),
     );

@@ -1,20 +1,15 @@
 import 'package:flutter/foundation.dart';
 
-/// The app's three languages: English, Arabic and Tamazight (Tifinagh).
-/// The home page carries the switcher — an "EN" chip plus the ع and ⵣ
-/// icons the owner provided.
+/// The app's two languages: English and Arabic. The home page carries
+/// the switcher — the owner's language icon, small in the top corner.
 enum AppLang {
   en,
-  ar,
-  zgh;
+  ar;
 
   bool get isRtl => this == AppLang.ar;
 
-  static AppLang fromName(String? name) => switch (name) {
-    'ar' => AppLang.ar,
-    'zgh' => AppLang.zgh,
-    _ => AppLang.en,
-  };
+  static AppLang fromName(String? name) =>
+      name == 'ar' ? AppLang.ar : AppLang.en;
 }
 
 /// The current language, app-wide. Changing it rebuilds the whole app in
@@ -170,77 +165,5 @@ const Map<AppLang, Map<String, String>> _strings = {
     'undo': 'تراجع',
     'restart': 'إعادة',
     'discardSaved': 'حذف اللعبة المحفوظة',
-  },
-  AppLang.zgh: {
-    'localChess': 'ⵛⵟⵕⵏⵊ ⴰⴷⵖⴰⵔⴰⵏ',
-    'localChessSub': 'ⵙⵉⵏ ⵉⵎⵓⵔⴰⵔⵏ ⴳ ⵢⴰⵏ ⵓⵜⵉⵍⵉⴼⵓⵏ',
-    'twoPhones': 'ⵙⵉⵏ ⵉⵜⵉⵍⵉⴼⵓⵏⵏ',
-    'twoPhonesSub': 'ⴽⵓ ⴰⵎⵓⵔⴰⵔ ⴳ ⵓⵜⵉⵍⵉⴼⵓⵏ ⵏⵏⵙ · ⴱⵍⴰ ⴰⵏⵜⵉⵔⵏⵉⵜ',
-    'playVsAi': 'ⵓⵔⴰⵔ ⵎⴳⴰⵍ ⵔⵓⴱⵓ',
-    'playVsAiSub': 'ⴰⵎⵙⵏⴼⵍ ⴳ ⵓⵙⵏⵙ · ⴽⵕⴰⴹ ⵉⵙⵡⵉⵔⵏ · ⴱⵍⴰ ⴰⵏⵜⵉⵔⵏⵉⵜ',
-    'savedGame': 'ⵜⵓⵔⴰⵔⵜ ⵉⵜⵜⵓⵃⴹⴰⵏ',
-    'moves': 'ⵜⵉⵎⵓⵙⵙⵓⵜⵉⵏ',
-    'resume': 'ⴽⵎⵎⵍ',
-    'licenses': 'ⵜⵓⵔⴰⴳⵉⵏ',
-    'menu': 'ⵜⴰⵍⴳⴰⵎⵜ',
-    'white': 'ⴰⵎⵍⵍⴰⵍ',
-    'black': 'ⴰⵙⴳⴳⴰⵏ',
-    'toMove': ' · ⵜⵉⵡⵍⵜ ⵏⵏⵙ',
-    'checkSuffix': ' · ⴽⵉⵛ!',
-    'whiteToMove': 'ⵜⵉⵡⵍⵜ ⵏ ⵓⵎⵍⵍⴰⵍ',
-    'blackToMove': 'ⵜⵉⵡⵍⵜ ⵏ ⵓⵙⴳⴳⴰⵏ',
-    'checkmate': 'ⵎⴰⵜ',
-    'stalemate': 'ⵜⴰⵎⵙⴰⵙⴰⵢⵜ',
-    'draw': 'ⵜⴰⵎⵙⴰⵙⴰⵢⵜ',
-    'noMovesYet': 'ⵓⵔ ⵜⴰ ⵍⵍⴰⵏⵜ ⵜⵉⵎⵓⵙⵙⵓⵜⵉⵏ',
-    'saveTitle': 'ⵃⴹⵓ ⵜⵓⵔⴰⵔⵜ ⴰⴷ?',
-    'movesPlayed': 'ⵜⵉⵎⵓⵙⵙⵓⵜⵉⵏ ⵉⵜⵜⵓⵔⴰⵔⵏ',
-    'save': 'ⵃⴹⵓ',
-    'dontSave': 'ⵓⵔ ⵃⴹⵓ',
-    'keepPlaying': 'ⴽⵎⵎⵍ ⵓⵔⴰⵔ',
-    'youWin': 'ⵜⵏⵔⵉⴷ!',
-    'youLose': 'ⵜⵅⵙⵔⴷ',
-    'rematch': 'ⴰⵍⵙ ⵓⵔⴰⵔ',
-    'viewBoard': 'ⵥⵕ ⵜⴰⴼⵍⵡⵉⵜ',
-    'checkWord': 'ⴽⵉⵛ',
-    'winsSuffix': ' ⵉⵏⵔⴰ',
-    'resignation': 'ⴰⵙⵜⵙⵍⴰⵎ',
-    'lobbyNoInternet': 'ⵓⵔ ⵉⵅⵚⵚⴰ ⴰⵏⵜⵉⵔⵏⵉⵜ — ⵉⵜⵉⵍⵉⴼⵓⵏⵏ ⵎⵢⴰⵡⴰⵢⵏ ⴳⵔⴰⵜⵙⵏ.',
-    'lobbyExplain':
-        'ⵢⴰⵏ ⴳⵉⵜⵓⵏ ⴰⴷ ⵉⵙⵏⵓⴱⴳ ⵜⵓⵔⴰⵔⵜ ⵉⵓⵔⴰⵔ ⵙ ⵓⵎⵍⵍⴰⵍ; ⵡⴰⵢⵢⴰⴹ ⴰⴷ ⵉⴽⵛⵎ ⵉⵓⵔⴰⵔ ⵙ ⵓⵙⴳⴳⴰⵏ.',
-    'hostGame': 'ⵙⵏⵓⴱⴳ ⵜⵓⵔⴰⵔⵜ · ⵓⵔⴰⵔ ⵙ ⵓⵎⵍⵍⴰⵍ',
-    'joinGame': 'ⴽⵛⵎ ⵜⵓⵔⴰⵔⵜ · ⵓⵔⴰⵔ ⵙ ⵓⵙⴳⴳⴰⵏ',
-    'waitingFriend': 'ⴰⵔ ⵜⴰⵔⵊⵓⵎ ⴰⵎⴷⴷⴰⴽⴽⵯⵍ ⵏⵏⴽ…',
-    'searching': 'ⴰⵔ ⵉⵔⵣⵣⵓ ⵜⵓⵔⴰⵔⵉⵏ…',
-    'noGamesFound': 'ⵓⵔ ⵜⴰ ⵉⴼⴼⵖ ⵡⴰⵍⵓ…',
-    'tapToConnect': 'ⴽⴽⴰⵜ ⴰⴼⴰⴷ ⴰⴷ ⵜⵎⵢⴰⵡⴰⵢⴷ',
-    'connectingTo': 'ⴰⵔ ⵉⵎⵢⴰⵡⴰⵢ ⴷ',
-    'cancel': 'ⵙⴼⵙⵅ',
-    'connectionDropped': 'ⵉⴱⴷⴰ ⵓⵎⵢⴰⵡⴰⵢ. ⴰⵔⵎ ⴷⴰⵖ.',
-    'waitingHost':
-        'ⴰⵔ ⵜⴰⵔⵊⵓⵎ ⴰⵎⴷⴷⴰⴽⴽⵯⵍ ⵏⵏⴽ… ⵉⵏⵉ ⴰⵙ ⴰⴷ ⵉⵔⵥⵎ «ⵙⵉⵏ ⵉⵜⵉⵍⵉⴼⵓⵏⵏ» ⵉⴽⴽⴰⵜ «ⴽⵛⵎ ⵜⵓⵔⴰⵔⵜ».',
-    'permissionNeeded':
-        'ⵉⵅⵚⵚⴰ ⵓⵣⵔⴼ: ⴰⵏⴼ ⵉ «ⵉⵎⴰⵙⵙⵏ ⵉⵃⴷⴰⵏ / ⴰⴷⵖⴰⵔ» ⴰⴼⴰⴷ ⴰⴷ ⵎⵢⴰⴼⴰⵏ ⵉⵜⵉⵍⵉⴼⵓⵏⵏ.',
-    'connected': 'ⵉⵎⵢⴰⵡⴰⵢ',
-    'yourTurn': 'ⵜⵉⵡⵍⵜ ⵏⵏⴽ',
-    'you': 'ⴽⵢⵢ',
-    'aiWord': 'ⵔⵓⴱⵓ',
-    'hostWord': 'ⴰⵎⵙⵏⵓⴱⴳ',
-    'guestWord': 'ⴰⵎⴽⵛⴰⵎ',
-    'phone': 'ⴰⵜⵉⵍⵉⴼⵓⵏ',
-    'friendLeft': 'ⵉⴼⵜⴰ ⵓⵎⴷⴷⴰⴽⴽⵯⵍ ⵏⵏⴽ ⵜⵓⵔⴰⵔⵜ',
-    'backToMenu': 'ⵓⵔⵔⵉ ⵖⵔ ⵜⴰⵍⴳⴰⵎⵜ',
-    'aiSetupSub': 'ⴰⵎⵙⵏⴼⵍ ⵉⵍⵍⴰ ⴳ ⵓⵙⵏⵙ · ⴱⵍⴰ ⴰⵏⵜⵉⵔⵏⵉⵜ.',
-    'playAs': 'ⵓⵔⴰⵔ ⵙ',
-    'difficulty': 'ⴰⵙⵡⵉⵔ',
-    'easy': 'ⵉⴼⵙⵙⵓⵙ',
-    'medium': 'ⴰⵏⴰⵎⵎⴰⵙ',
-    'hard': 'ⵉⵚⵄⴰⴱ',
-    'startGame': 'ⴱⴷⵓ ⵜⵓⵔⴰⵔⵜ',
-    'aiThinking': 'ⴰⵔ ⵉⵙⵡⵉⵏⴳⵉⵎ ⵔⵓⴱⵓ…',
-    'resign': 'ⴰⵙⵜⵙⵍⴰⵎ',
-    'undo': 'ⵓⵔⵔⵉ',
-    'restart': 'ⴰⵍⵙ',
-    'discardSaved': 'ⴽⴽⵙ ⵜⵓⵔⴰⵔⵜ ⵉⵜⵜⵓⵃⴹⴰⵏ',
   },
 };

@@ -83,30 +83,20 @@ void main() {
     }
     await loader.load();
 
-    // The bundled Tifinagh font has no Latin glyphs or digits; merged with
-    // Latin Noto it renders the way the phone's fallback shows it.
-    final tifinagh = FontLoader('NotoTifinagh');
-    final tifMerged = [
-      await merged([
-        'assets/fonts_tifinagh.ttf',
-        '$noto/NotoSans-Regular.ttf',
-      ], 'mw_tif_regular.ttf'),
-      await merged([
-        'assets/fonts_tifinagh.ttf',
-        '$noto/NotoSans-Bold.ttf',
-      ], 'mw_tif_bold.ttf'),
-    ];
-    if (tifMerged.every((b) => b == null)) {
-      final plain = await io.File('assets/fonts_tifinagh.ttf').readAsBytes();
-      tifinagh.addFont(Future.value(ByteData.view(plain.buffer)));
-    } else {
-      for (final bytes in tifMerged) {
-        if (bytes != null) {
-          tifinagh.addFont(Future.value(ByteData.view(bytes.buffer)));
-        }
-      }
+    // The app's own bundled fonts, exactly as shipped.
+    final alphazet = FontLoader('Alphazet');
+    for (final path in [
+      'assets/fonts_alphazet_light.ttf',
+      'assets/fonts_alphazet_semibold.ttf',
+    ]) {
+      final bytes = await io.File(path).readAsBytes();
+      alphazet.addFont(Future.value(ByteData.view(bytes.buffer)));
     }
-    await tifinagh.load();
+    await alphazet.load();
+    final ramis = FontLoader('RamisArabic');
+    final ramisBytes = await io.File('assets/fonts_ramis.otf').readAsBytes();
+    ramis.addFont(Future.value(ByteData.view(ramisBytes.buffer)));
+    await ramis.load();
 
     // The real Material Icons, so buttons and rows show their glyphs.
     final icons = FontLoader('MaterialIcons');
@@ -136,8 +126,14 @@ void main() {
   });
 
   Widget themed(Widget home) => MaterialApp(
-    theme: matewaveTheme,
+    theme: themeForLang(langNotifier.value),
     debugShowCheckedModeBanner: false,
+    builder:
+        (context, child) => Directionality(
+          textDirection:
+              langNotifier.value.isRtl ? TextDirection.rtl : TextDirection.ltr,
+          child: child!,
+        ),
     home: home,
   );
 
@@ -225,12 +221,6 @@ void main() {
     langNotifier.value = AppLang.ar;
     addTearDown(() => langNotifier.value = AppLang.en);
     await shoot(tester, const MatewaveApp(), '09-home-ar');
-  });
-
-  catalogue('home in Tamazight', (tester) async {
-    langNotifier.value = AppLang.zgh;
-    addTearDown(() => langNotifier.value = AppLang.en);
-    await shoot(tester, const MatewaveApp(), '10-home-tam');
   });
 
   catalogue('local game in Arabic', (tester) async {

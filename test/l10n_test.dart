@@ -5,7 +5,7 @@ import 'package:matewave/main.dart';
 void main() {
   tearDown(() => langNotifier.value = AppLang.en);
 
-  test('every key resolves in all three languages', () {
+  test('every key resolves in both languages', () {
     // Probe a spread of keys across screens; a missing translation falls
     // back to the key itself, which must never happen.
     const keys = [
@@ -28,18 +28,15 @@ void main() {
     }
   });
 
-  test('the three languages really differ', () {
+  test('the two languages really differ', () {
     langNotifier.value = AppLang.en;
     final en = tr('localChess');
     langNotifier.value = AppLang.ar;
     final ar = tr('localChess');
-    langNotifier.value = AppLang.zgh;
-    final zgh = tr('localChess');
     expect(en, 'Local Chess');
     expect(ar, 'شطرنج محلي');
-    expect(zgh, contains('ⵛⵟⵕⵏⵊ'));
     expect(AppLang.ar.isRtl, isTrue);
-    expect(AppLang.zgh.isRtl, isFalse);
+    expect(AppLang.en.isRtl, isFalse);
   });
 
   testWidgets('home page follows the language switcher state', (tester) async {
@@ -48,9 +45,5 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('شطرنج محلي'), findsOneWidget);
     expect(find.text('هاتفان'), findsOneWidget);
-
-    langNotifier.value = AppLang.zgh;
-    await tester.pumpAndSettle();
-    expect(find.text('ⵛⵟⵕⵏⵊ ⴰⴷⵖⴰⵔⴰⵏ'), findsOneWidget);
   });
 }
