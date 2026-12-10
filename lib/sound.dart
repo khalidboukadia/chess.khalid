@@ -19,13 +19,17 @@ import 'package:flutter/services.dart';
 /// puzzle-correct, puzzle-wrong, illegal-move and castling sounds
 /// himself; they are bundled under those names (castle.mp3 for
 /// castling) with only their ~30ms of leading silence trimmed,
-/// levels untouched.
+/// levels untouched. Later that evening he also supplied the
+/// chess.com premove sound and a pieces-scatter sound for the
+/// random piece entry animation; bundled as premove.mp3 and
+/// scatter.mp3, same treatment.
 class BoardSound {
   static const MethodChannel _channel = MethodChannel('matewave/sound');
 
   /// Plays a bundled sound by name ('move', 'capture', 'check', 'win',
   /// 'lose', 'draw', 'puzzle-correct', 'puzzle-wrong', 'illegal',
-  /// 'castle'). Silently does nothing where no native side exists
+  /// 'castle', 'premove', 'scatter'). Silently does nothing where no
+  /// native side exists
   /// (tests, desktop).
   static Future<void> play(String name) async {
     try {

@@ -5,6 +5,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'board_effects.dart';
+import 'sound.dart';
 
 /// The piece entry animation when a game opens (owner's request,
 /// 2026-12-10): every piece slides in from its own player's side of
@@ -90,6 +91,8 @@ class _PieceEntryOverlayState extends State<PieceEntryOverlay>
       }
     });
     _controller.forward();
+    // The owner's scatter sound runs with the pieces pouring in.
+    BoardSound.play('scatter');
   }
 
   @override

@@ -1712,6 +1712,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   void initState() {
     super.initState();
     _controller = ChessboardController(game: _buildGameData());
+    _controller.addListener(_premoveSound);
     _sub = _bridge.events.listen(_onEvent);
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
@@ -1722,6 +1723,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   void dispose() {
     _resultTimer?.cancel();
     _sub?.cancel();
+    _controller.removeListener(_premoveSound);
     _controller.dispose();
     _historyController.dispose();
     super.dispose();
@@ -1913,6 +1915,17 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   /// Plays the queued premove the instant my turn starts, chess.com
   /// style; a premove the friend's move made illegal is cancelled.
+  Move? _lastPremove;
+
+  /// The owner's chess.com premove sound, when a premove is queued.
+  void _premoveSound() {
+    final premove = _controller.premove;
+    if (premove != null && premove != _lastPremove) {
+      BoardSound.play('premove');
+    }
+    _lastPremove = premove;
+  }
+
   void _tryPremove() {
     final premove = _controller.premove;
     if (premove == null) {
@@ -2507,6 +2520,7 @@ class _AiGamePageState extends State<AiGamePage> {
   void initState() {
     super.initState();
     _controller = ChessboardController(game: _buildGameData());
+    _controller.addListener(_premoveSound);
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
     StockfishEngine.ensureStarted();
@@ -2517,6 +2531,7 @@ class _AiGamePageState extends State<AiGamePage> {
   @override
   void dispose() {
     _resultTimer?.cancel();
+    _controller.removeListener(_premoveSound);
     _controller.dispose();
     _historyController.dispose();
     super.dispose();
@@ -2723,6 +2738,17 @@ class _AiGamePageState extends State<AiGamePage> {
   /// Plays the queued premove the instant the human's turn starts,
   /// chess.com style; a premove the engine's reply made illegal is
   /// simply cancelled.
+  Move? _lastPremove;
+
+  /// The owner's chess.com premove sound, when a premove is queued.
+  void _premoveSound() {
+    final premove = _controller.premove;
+    if (premove != null && premove != _lastPremove) {
+      BoardSound.play('premove');
+    }
+    _lastPremove = premove;
+  }
+
   void _tryPremove() {
     final premove = _controller.premove;
     if (premove == null) {
