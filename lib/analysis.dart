@@ -5,6 +5,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'book.dart';
 import 'engine.dart';
 import 'stockfish.dart';
 import 'game.dart';
@@ -25,6 +26,7 @@ enum MoveClass {
   best,
   excellent,
   good,
+  book,
   inaccuracy,
   mistake,
   blunder,
@@ -32,16 +34,51 @@ enum MoveClass {
 }
 
 Color classColor(MoveClass c) => switch (c) {
-  MoveClass.brilliant => const Color(0xFF26C2A3),
-  MoveClass.great => const Color(0xFF4A90D9),
-  MoveClass.best => const Color(0xFF7FB069),
-  MoveClass.excellent => const Color(0xFFA3B86B),
-  MoveClass.good => const Color(0xFFC9B458),
-  MoveClass.inaccuracy => const Color(0xFFE0A526),
-  MoveClass.mistake => const Color(0xFFE07B39),
-  MoveClass.blunder => const Color(0xFFD64541),
-  MoveClass.miss => const Color(0xFFB565D8),
+  MoveClass.brilliant => const Color(0xFF21C43A),
+  MoveClass.great => const Color(0xFF629924),
+  MoveClass.best => const Color(0xFF629924),
+  MoveClass.excellent => const Color(0xFF629924),
+  MoveClass.good => const Color(0xFF629924),
+  MoveClass.book => const Color(0xFFA88865),
+  MoveClass.inaccuracy => const Color(0xFFF075E1),
+  MoveClass.mistake => const Color(0xFFE69D00),
+  MoveClass.blunder => const Color(0xFFDF5353),
+  MoveClass.miss => const Color(0xFFDF5353),
 };
+
+/// The class's icon from Lichess' own flair set (the exact PNG files
+/// from lichess-org/lila, public/flair/img), or null for classes
+/// Lichess ships no icon for (good keeps its checkmark glyph).
+String? classIconAsset(MoveClass c) => switch (c) {
+  MoveClass.brilliant => 'assets/flair/brilliant.png',
+  MoveClass.great => 'assets/flair/great.png',
+  MoveClass.best => 'assets/flair/best.png',
+  MoveClass.excellent => 'assets/flair/excellent.png',
+  MoveClass.good => null,
+  MoveClass.book => 'assets/flair/book.png',
+  MoveClass.inaccuracy => 'assets/flair/inaccuracy.png',
+  MoveClass.mistake => 'assets/flair/mistake.png',
+  MoveClass.blunder => 'assets/flair/blunder.png',
+  MoveClass.miss => 'assets/flair/miss.png',
+};
+
+/// The class icon as a widget: Lichess' flair image when one exists,
+/// the glyph in the class colour otherwise.
+Widget classIconWidget(MoveClass c, {double size = 18}) {
+  final asset = classIconAsset(c);
+  if (asset != null) {
+    return Image.asset(asset, width: size, height: size);
+  }
+  return Text(
+    classGlyph(c),
+    style: TextStyle(
+      color: classColor(c),
+      fontSize: size * 0.85,
+      fontWeight: FontWeight.w800,
+      fontFamilyFallback: const ['Noto Sans Symbols', 'Noto Sans Symbols 2'],
+    ),
+  );
+}
 
 /// The short glyph shown next to a move and (for the notable classes)
 /// as a badge on the board, exactly like the Lichess analysis board.
@@ -50,7 +87,8 @@ String classGlyph(MoveClass c) => switch (c) {
   MoveClass.great => '!',
   MoveClass.best => '★',
   MoveClass.excellent => '✓',
-  MoveClass.good => '•',
+  MoveClass.good => '✓',
+  MoveClass.book => 'B',
   MoveClass.inaccuracy => '?!',
   MoveClass.mistake => '?',
   MoveClass.blunder => '??',
@@ -60,7 +98,7 @@ String classGlyph(MoveClass c) => switch (c) {
 /// The badge drawn on the board for a move, or null for the quiet
 /// classes (Lichess only badges the notable ones).
 String? boardSymbol(MoveClass c) => switch (c) {
-  MoveClass.excellent || MoveClass.good => null,
+  MoveClass.excellent || MoveClass.good || MoveClass.book => null,
   _ => classGlyph(c),
 };
 
@@ -70,6 +108,7 @@ String className(MoveClass c) => switch (c) {
   MoveClass.best => tr('clsBest'),
   MoveClass.excellent => tr('clsExcellent'),
   MoveClass.good => tr('clsGood'),
+  MoveClass.book => tr('clsBook'),
   MoveClass.inaccuracy => tr('clsInaccuracy'),
   MoveClass.mistake => tr('clsMistake'),
   MoveClass.blunder => tr('clsBlunder'),
@@ -233,6 +272,7 @@ List<MoveAnalysis> buildAnalyses({
   required List<String> sans,
   required List<String> ucis,
   required List<PositionEval> evals,
+  bool Function(String fenBefore, String uci)? isBook,
 }) {
   int evalWhite(int i) =>
       positions[i].turn == Side.white ? evals[i].scoreCp : -evals[i].scoreCp;
@@ -250,17 +290,28 @@ List<MoveAnalysis> buildAnalyses({
       bestSan = positions[i].makeSan(NormalMove.fromUci(bestUci)).$2;
     }
     final isBestMove = bestUci.isNotEmpty && bestUci == ucis[i];
+    var cls = classifyMove(
+      winBefore: winBefore,
+      winAfter: winAfter,
+      isBest: isBestMove,
+      isSacrifice: isSacrifice(positions[i], move),
+    );
+    // A known theory move is a Book move, unless the engine calls it
+    // an error (or a brilliancy, which keeps its glory).
+    if (isBook != null &&
+        cls != MoveClass.brilliant &&
+        cls != MoveClass.mistake &&
+        cls != MoveClass.blunder &&
+        cls != MoveClass.miss &&
+        isBook(positions[i].fen, ucis[i])) {
+      cls = MoveClass.book;
+    }
     result.add(
       MoveAnalysis(
         san: sans[i],
         uci: ucis[i],
         mover: mover,
-        cls: classifyMove(
-          winBefore: winBefore,
-          winAfter: winAfter,
-          isBest: isBestMove,
-          isSacrifice: isSacrifice(positions[i], move),
-        ),
+        cls: cls,
         evalWhiteBefore: before,
         evalWhiteAfter: after,
         bestSan: bestSan,
@@ -380,6 +431,14 @@ class _AnalysisPageState extends State<AnalysisPage> {
     if (!mounted || _cancelled) {
       return;
     }
+    try {
+      await BookDb.load();
+    } catch (_) {
+      // No book data: the review simply has no Book moves.
+    }
+    if (!mounted || _cancelled) {
+      return;
+    }
     setState(() {
       _evals = evals;
       _analyses = buildAnalyses(
@@ -387,6 +446,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
         sans: _sans,
         ucis: widget.movesUci,
         evals: evals,
+        isBook: BookDb.isBookMove,
       );
       _computing = false;
       _controller.updatePosition(_dataFor(_index));
@@ -650,17 +710,20 @@ class _AnalysisPageState extends State<AnalysisPage> {
                           color: classColor(cls).withValues(alpha: 0.18),
                           borderRadius: BorderRadius.circular(8),
                         ),
-                        child: Text(
-                          '${classGlyph(cls)} ${counts[cls]}',
-                          style: TextStyle(
-                            color: classColor(cls),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            fontFamilyFallback: const [
-                              'Noto Sans Symbols',
-                              'Noto Sans Symbols 2',
-                            ],
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            classIconWidget(cls, size: 14),
+                            const SizedBox(width: 4),
+                            Text(
+                              '${counts[cls]}',
+                              style: TextStyle(
+                                color: classColor(cls),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                 ],
@@ -783,18 +846,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
               color: color.withValues(alpha: 0.18),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(
-              classGlyph(analysis.cls),
-              style: TextStyle(
-                color: color,
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                fontFamilyFallback: const [
-                  'Noto Sans Symbols',
-                  'Noto Sans Symbols 2',
-                ],
-              ),
-            ),
+            child: classIconWidget(analysis.cls, size: 16),
           ),
           const SizedBox(width: 8),
           Text(
@@ -910,7 +962,6 @@ class _AnalysisPageState extends State<AnalysisPage> {
 
   Widget _moveCell(MoveAnalysis analysis, int positionIndex) {
     final selected = _index == positionIndex;
-    final color = classColor(analysis.cls);
     return GestureDetector(
       onTap: () => _goTo(positionIndex),
       child: Container(
@@ -935,18 +986,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
               ),
             ),
             const SizedBox(width: 6),
-            Text(
-              classGlyph(analysis.cls),
-              style: TextStyle(
-                color: color,
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                fontFamilyFallback: const [
-                  'Noto Sans Symbols',
-                  'Noto Sans Symbols 2',
-                ],
-              ),
-            ),
+            classIconWidget(analysis.cls, size: 16),
           ],
         ),
       ),

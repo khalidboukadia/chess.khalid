@@ -4,6 +4,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matewave/analysis.dart';
+import 'package:matewave/book.dart';
 import 'package:matewave/engine.dart';
 import 'package:matewave/l10n.dart';
 import 'package:matewave/main.dart';
@@ -289,11 +290,13 @@ void main() {
     for (var i = 0; i < ucis.length; i++) {
       sans.add(positions[i].makeSan(NormalMove.fromUci(ucis[i])).$2);
     }
+    await tester.runAsync(BookDb.load);
     final analyses = buildAnalyses(
       positions: positions,
       sans: sans,
       ucis: ucis,
       evals: evals,
+      isBook: BookDb.isBookMove,
     );
     await shoot(
       tester,
@@ -345,11 +348,13 @@ void main() {
     for (var i = 0; i < ucis.length; i++) {
       sans.add(positions[i].makeSan(NormalMove.fromUci(ucis[i])).$2);
     }
+    await tester.runAsync(BookDb.load);
     final analyses = buildAnalyses(
       positions: positions,
       sans: sans,
       ucis: ucis,
       evals: evals,
+      isBook: BookDb.isBookMove,
     );
     await shoot(
       tester,
