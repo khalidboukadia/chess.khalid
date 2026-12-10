@@ -11,10 +11,11 @@ import 'package:flutter/services.dart';
 ///
 /// The standard set has no castling or promotion sound (those play as
 /// moves, as on Lichess), and its own Check.mp3 is an alias to
-/// ../Silence.mp3 — a check is silent in that set. At the owner's
-/// request (2026-12-10) the check sound is therefore Lichess' SFX
-/// set's Check.mp3, copied exactly from the same lila folder
-/// (public/sound/sfx).
+/// ../Silence.mp3 — a check is silent in that set. The owner rejected
+/// the other Lichess sets' check sounds and supplied the chess.com
+/// check sound himself (2026-12-10); it is bundled as check.mp3 with
+/// its leading silence trimmed and its level raised to sit with the
+/// move/capture clicks.
 class BoardSound {
   static const MethodChannel _channel = MethodChannel('matewave/sound');
 

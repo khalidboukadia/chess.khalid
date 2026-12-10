@@ -24,7 +24,7 @@ void main() {
       expect(BoardSound.forSan('exd8=Q'), 'capture');
     });
 
-    test('check plays the check sound (Lichess SFX set Check.mp3)', () {
+    test('check plays the check sound (owner-supplied chess.com file)', () {
       expect(BoardSound.forSan('Bb5+'), 'check');
       expect(BoardSound.forSan('Qh5+'), 'check');
     });
