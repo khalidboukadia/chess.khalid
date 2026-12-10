@@ -65,18 +65,6 @@ jobs:
         id: apkbuild
         run: flutter build apk --release --target-platform android-arm,android-arm64 2>&1 | tee /tmp/build.log
 
-      # Temporary diagnostic: publish the build/publish logs on a
-      # side branch so a failed run can be read without the web UI.
-      - name: Save build log on failure
-        if: failure()
-        run: |
-          cat /tmp/build.log /tmp/publish.log > build.log 2>/dev/null || cp /tmp/build.log build.log
-          git config user.email "ci@matewave.local"
-          git config user.name "CI"
-          git switch --orphan ci-build-log
-          git add build.log
-          git commit -m "APK build log"
-          git push -f origin ci-build-log
 
       - name: Publish release
         id: publish
@@ -92,3 +80,15 @@ jobs:
             --title "Phone build" \
             --notes "Installable APK from commit ${GITHUB_SHA::7}"
           } 2>&1 | tee /tmp/publish.log
+      # Temporary diagnostic: publish the build/publish logs on a
+      # side branch so a failed run can be read without the web UI.
+      - name: Save build log on failure
+        if: failure()
+        run: |
+          cat /tmp/build.log /tmp/publish.log > build.log 2>/dev/null || cp /tmp/build.log build.log
+          git config user.email "ci@matewave.local"
+          git config user.name "CI"
+          git switch --orphan ci-build-log
+          git add build.log
+          git commit -m "APK build log"
+          git push -f origin ci-build-log
