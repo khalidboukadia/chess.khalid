@@ -838,22 +838,32 @@ class _AnalysisPageState extends State<AnalysisPage> {
       children: [
         IconButton(
           onPressed: () => _goTo(0),
-          icon: const Icon(Icons.skip_previous),
+          icon: Icon(
+            langNotifier.value.isRtl ? Icons.skip_next : Icons.skip_previous,
+          ),
           color: _ink,
         ),
         IconButton(
           onPressed: () => _goTo(_index - 1),
-          icon: const Icon(Icons.chevron_left, size: 30),
+          icon: Icon(
+            langNotifier.value.isRtl ? Icons.chevron_right : Icons.chevron_left,
+            size: 30,
+          ),
           color: _ink,
         ),
         IconButton(
           onPressed: () => _goTo(_index + 1),
-          icon: const Icon(Icons.chevron_right, size: 30),
+          icon: Icon(
+            langNotifier.value.isRtl ? Icons.chevron_left : Icons.chevron_right,
+            size: 30,
+          ),
           color: _ink,
         ),
         IconButton(
           onPressed: () => _goTo(_positions.length - 1),
-          icon: const Icon(Icons.skip_next),
+          icon: Icon(
+            langNotifier.value.isRtl ? Icons.skip_previous : Icons.skip_next,
+          ),
           color: _ink,
         ),
       ],
@@ -874,6 +884,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
               child: Text(
                 '${moveNo + 1}.',
                 textAlign: TextAlign.center,
+                textDirection: TextDirection.ltr,
                 style: TextStyle(
                   color: _ink.withValues(alpha: 0.55),
                   fontSize: 14,

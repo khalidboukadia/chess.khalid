@@ -322,9 +322,9 @@ class _LocalChessCardState extends State<_LocalChessCard> {
           ),
           child: Stack(
             children: [
-              Positioned(
+              PositionedDirectional(
                 top: 10,
-                right: 12,
+                end: 12,
                 child: Transform.rotate(
                   angle: math.pi,
                   child: Image(
@@ -334,17 +334,17 @@ class _LocalChessCardState extends State<_LocalChessCard> {
                   ),
                 ),
               ),
-              Positioned(
+              PositionedDirectional(
                 bottom: 10,
-                right: 12,
+                end: 12,
                 child: Image(
                   image: assets[PieceKind.whiteKnight]!,
                   width: 104,
                   height: 104,
                 ),
               ),
-              Positioned(
-                left: 20,
+              PositionedDirectional(
+                start: 20,
                 top: 0,
                 bottom: 0,
                 width: 200,
@@ -750,7 +750,10 @@ class _GamePageState extends State<GamePage> {
           const Spacer(),
           IconButton(
             onPressed: _game.canUndo ? _undo : null,
-            icon: const Icon(Icons.undo, size: 20),
+            icon: Icon(
+              langNotifier.value.isRtl ? Icons.redo : Icons.undo,
+              size: 20,
+            ),
             color: _ink,
             tooltip: tr('undo'),
           ),
@@ -765,7 +768,7 @@ class _GamePageState extends State<GamePage> {
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child:
           sans.isEmpty
               ? Text(
@@ -780,7 +783,7 @@ class _GamePageState extends State<GamePage> {
                   final label =
                       i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -793,6 +796,7 @@ class _GamePageState extends State<GamePage> {
                         ),
                         child: Text(
                           label,
+                          textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color:
                                 i == sans.length - 1
@@ -1167,7 +1171,12 @@ class _ListCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(Icons.chevron_right, color: _ink.withValues(alpha: 0.55)),
+              Icon(
+                langNotifier.value.isRtl
+                    ? Icons.chevron_left
+                    : Icons.chevron_right,
+                color: _ink.withValues(alpha: 0.55),
+              ),
             ],
           ),
         ),
@@ -1503,7 +1512,9 @@ class _LobbyPageState extends State<LobbyPage> {
                                               ),
                                             ),
                                             Icon(
-                                              Icons.chevron_right,
+                                              langNotifier.value.isRtl
+                                                  ? Icons.chevron_left
+                                                  : Icons.chevron_right,
                                               color: _ink.withValues(
                                                 alpha: 0.55,
                                               ),
@@ -1973,7 +1984,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child:
           sans.isEmpty
               ? Text(
@@ -1988,7 +1999,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   final label =
                       i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -2001,6 +2012,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                         ),
                         child: Text(
                           label,
+                          textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color:
                                 i == sans.length - 1
@@ -2183,6 +2195,7 @@ class _AiSetupPageState extends State<AiSetupPage> {
             padding: const EdgeInsets.symmetric(vertical: 14),
             child: Text(
               label,
+              textDirection: TextDirection.ltr,
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: selected ? _onAccent : _ink,
@@ -2605,7 +2618,10 @@ class _AiGamePageState extends State<AiGamePage> {
           if (!isEngine) ...[
             IconButton(
               onPressed: _game.canUndo && !_thinking ? _undo : null,
-              icon: const Icon(Icons.undo, size: 20),
+              icon: Icon(
+                langNotifier.value.isRtl ? Icons.redo : Icons.undo,
+                size: 20,
+              ),
               color: _ink,
               tooltip: tr('undo'),
             ),
@@ -2626,7 +2642,7 @@ class _AiGamePageState extends State<AiGamePage> {
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
-      alignment: Alignment.centerLeft,
+      alignment: AlignmentDirectional.centerStart,
       child:
           sans.isEmpty
               ? Text(
@@ -2641,7 +2657,7 @@ class _AiGamePageState extends State<AiGamePage> {
                   final label =
                       i.isEven ? '${i ~/ 2 + 1}. ${sans[i]}' : sans[i];
                   return Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                    padding: const EdgeInsetsDirectional.only(end: 8),
                     child: Center(
                       child: Container(
                         padding: const EdgeInsets.symmetric(
@@ -2654,6 +2670,7 @@ class _AiGamePageState extends State<AiGamePage> {
                         ),
                         child: Text(
                           label,
+                          textDirection: TextDirection.ltr,
                           style: TextStyle(
                             color:
                                 i == sans.length - 1

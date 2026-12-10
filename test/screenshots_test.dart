@@ -312,6 +312,62 @@ void main() {
     );
   });
 
+  catalogue('puzzles in Arabic', (tester) async {
+    langNotifier.value = AppLang.ar;
+    addTearDown(() => langNotifier.value = AppLang.en);
+    await shoot(tester, themed(const PuzzlesHubPage()), '15-puzzles-hub-ar');
+    final bank = await tester.runAsync(PuzzleBank.load);
+    final sample = bank!.firstWhere(
+      (p) => p.level == 0 && p.type == 'mateIn1',
+    );
+    await shoot(tester, themed(PuzzlePage(pool: [sample])), '16-puzzle-ar');
+  });
+
+  catalogue('analysis in Arabic', (tester) async {
+    langNotifier.value = AppLang.ar;
+    addTearDown(() => langNotifier.value = AppLang.en);
+    const ucis = ['e2e4', 'e7e5', 'f1c4', 'b8c6', 'd1h5', 'g8f6', 'h5f7'];
+    const evals = [
+      PositionEval('e2e4', 20),
+      PositionEval('e7e5', 15),
+      PositionEval('f1c4', 25),
+      PositionEval('b8c6', 20),
+      PositionEval('d1h5', 30),
+      PositionEval('d8f6', 10),
+      PositionEval('h5f7', 100000),
+      PositionEval('', -100000),
+    ];
+    final positions = <Position>[Chess.initial];
+    for (final uci in ucis) {
+      positions.add(positions.last.play(NormalMove.fromUci(uci)));
+    }
+    final sans = <String>[];
+    for (var i = 0; i < ucis.length; i++) {
+      sans.add(positions[i].makeSan(NormalMove.fromUci(ucis[i])).$2);
+    }
+    final analyses = buildAnalyses(
+      positions: positions,
+      sans: sans,
+      ucis: ucis,
+      evals: evals,
+    );
+    await shoot(
+      tester,
+      themed(
+        AnalysisPage(
+          movesUci: ucis,
+          precomputedAnalyses: analyses,
+          precomputedEvals: evals,
+        ),
+      ),
+      '17-analysis-ar',
+      prepare: (tester) async {
+        await tester.tap(find.text('Nf6'));
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
   catalogue('puzzles', (tester) async {
     await shoot(tester, themed(const PuzzlesHubPage()), '13-puzzles-hub');
     final bank = await tester.runAsync(PuzzleBank.load);

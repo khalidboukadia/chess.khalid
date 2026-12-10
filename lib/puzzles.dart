@@ -231,15 +231,18 @@ class _PuzzlesHubPageState extends State<PuzzlesHubPage> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
+            Stack(
+              alignment: Alignment.center,
               children: [
-                TextButton.icon(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.arrow_back, size: 18),
-                  label: Text(tr('menu')),
-                  style: TextButton.styleFrom(foregroundColor: _ink),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back, size: 18),
+                    label: Text(tr('menu')),
+                    style: TextButton.styleFrom(foregroundColor: _ink),
+                  ),
                 ),
-                const Spacer(),
                 Text(
                   tr('puzzles'),
                   style: const TextStyle(
@@ -248,8 +251,6 @@ class _PuzzlesHubPageState extends State<PuzzlesHubPage> {
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const Spacer(),
-                const SizedBox(width: 70),
               ],
             ),
             if (bank == null)
@@ -262,7 +263,7 @@ class _PuzzlesHubPageState extends State<PuzzlesHubPage> {
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                   children: [
                     Text(
-                      '${_solved.length} / ${bank.length} ${tr('solvedOf')}',
+                      '\u2066${_solved.length} / ${bank.length}\u2069 ${tr('solvedOf')}',
                       style: TextStyle(
                         color: _ink.withValues(alpha: 0.65),
                         fontSize: 13,
@@ -639,7 +640,12 @@ class _PuzzlePageState extends State<PuzzlePage> {
                 const SizedBox(width: 6),
                 FilledButton.icon(
                   onPressed: _next,
-                  icon: const Icon(Icons.skip_next, size: 19),
+                  icon: Icon(
+                    langNotifier.value.isRtl
+                        ? Icons.skip_previous
+                        : Icons.skip_next,
+                    size: 19,
+                  ),
                   label: Text(tr('nextPuzzle')),
                 ),
               ],
