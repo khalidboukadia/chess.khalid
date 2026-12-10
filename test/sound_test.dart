@@ -9,9 +9,10 @@ void main() {
       expect(BoardSound.forSan('Nf3'), 'move');
     });
 
-    test('castling plays the move sound (no dedicated file in the set)', () {
-      expect(BoardSound.forSan('O-O'), 'move');
-      expect(BoardSound.forSan('O-O-O'), 'move');
+    test('castling plays the chess.com castle sound', () {
+      expect(BoardSound.forSan('O-O'), 'castle');
+      expect(BoardSound.forSan('O-O-O'), 'castle');
+      expect(BoardSound.forSan('O-O+'), 'castle');
     });
 
     test('a capture plays the capture sound', () {

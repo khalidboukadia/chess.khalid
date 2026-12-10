@@ -228,6 +228,10 @@ class _HomePageState extends State<HomePage> {
                       ),
                       child: Column(
                         children: [
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [_LangToggleButton()],
+                          ),
                           const Spacer(),
                           Image.asset(
                             'assets/app_icon.png',
@@ -636,6 +640,7 @@ class _GamePageState extends State<GamePage> {
     _liveAnnotations = const {};
     _liveVerdict = null;
     _illegal.reset();
+    _controller.premove = null;
   }
 
   void _onTouchedSquare(Square square) {
@@ -776,8 +781,9 @@ class _GamePageState extends State<GamePage> {
                                   _liveVerdict == null
                                       ? const {}
                                       : qualityTintHighlights(
-                                        _liveVerdict!.tint,
-                                        classColor(_liveVerdict!.cls),
+                                        kingSquares: _liveVerdict!.kingTint,
+                                        rookSquares: _liveVerdict!.rookTint,
+                                        color: classColor(_liveVerdict!.cls),
                                       ),
                             ),
                           ),
@@ -1311,6 +1317,42 @@ class _ListCard extends StatelessWidget {
   }
 }
 
+/// The language switcher: the owner's language icon, small in the
+/// home page's top corner. There are only two languages, so tapping
+/// it switches straight to the other one — no popup menu (owner's
+/// spec, 2026-12-10). The choice is remembered on the phone.
+class _LangToggleButton extends StatelessWidget {
+  const _LangToggleButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        final next = langNotifier.value == AppLang.ar ? AppLang.en : AppLang.ar;
+        langNotifier.value = next;
+        GameStorage.saveLang(next.name);
+      },
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: _surface1,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _ink.withValues(alpha: 0.07)),
+        ),
+        alignment: Alignment.center,
+        child: Image.asset(
+          'assets/lang_icon.png',
+          width: 24,
+          height: 24,
+          color: _ink,
+          colorBlendMode: BlendMode.srcIn,
+        ),
+      ),
+    );
+  }
+}
+
 class _TwoPhonesCard extends StatelessWidget {
   const _TwoPhonesCard({required this.onTap});
 
@@ -1760,6 +1802,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _liveAnnotations = const {};
     _liveVerdict = null;
     _illegal.reset();
+    _controller.premove = null;
   }
 
   void _playSound() {
@@ -1826,8 +1869,10 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               if (_isOver) {
                 _armResultEffect();
               }
+              _tryPremove();
             }
           case ResignMessage():
+            _controller.premove = null;
             setState(() => _resignedBy = _peerSide);
             _armResultEffect();
             BoardSound.play(
@@ -1849,6 +1894,19 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         }
       case 'disconnected':
         setState(() => _peerLeft = true);
+    }
+  }
+
+  /// Plays the queued premove the instant my turn starts, chess.com
+  /// style; a premove the friend's move made illegal is cancelled.
+  void _tryPremove() {
+    final premove = _controller.premove;
+    if (premove == null) {
+      return;
+    }
+    _controller.premove = null;
+    if (!_isOver && _game.turn == _mySide && _game.position.isLegal(premove)) {
+      _onMove(premove);
     }
   }
 
@@ -1907,6 +1965,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     if (_isOver) {
       return;
     }
+    _controller.premove = null;
     _bridge.send(const ResignMessage());
     setState(() => _resignedBy = _mySide);
     _armResultEffect();
@@ -1938,10 +1997,13 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     final settings = ChessboardSettings(
       // Separate phones: every piece faces the player holding the phone,
       // and your own colour is always at the bottom of your screen.
+      // Premoves work the chess.com way: queue a move during the
+      // friend's turn (red squares), it plays the instant yours
+      // starts if still legal, tap the piece to cancel.
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
-      enablePremoves: false,
+      enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
     );
@@ -1984,8 +2046,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                                   _liveVerdict == null
                                       ? const {}
                                       : qualityTintHighlights(
-                                        _liveVerdict!.tint,
-                                        classColor(_liveVerdict!.cls),
+                                        kingSquares: _liveVerdict!.kingTint,
+                                        rookSquares: _liveVerdict!.rookTint,
+                                        color: classColor(_liveVerdict!.cls),
                                       ),
                             ),
                           ),
@@ -2523,6 +2586,7 @@ class _AiGamePageState extends State<AiGamePage> {
     _liveAnnotations = const {};
     _liveVerdict = null;
     _illegal.reset();
+    _controller.premove = null;
   }
 
   void _playSound() {
@@ -2628,6 +2692,21 @@ class _AiGamePageState extends State<AiGamePage> {
       _thinking = false;
       _syncBoard();
     });
+    _tryPremove();
+  }
+
+  /// Plays the queued premove the instant the human's turn starts,
+  /// chess.com style; a premove the engine's reply made illegal is
+  /// simply cancelled.
+  void _tryPremove() {
+    final premove = _controller.premove;
+    if (premove == null) {
+      return;
+    }
+    _controller.premove = null;
+    if (!_isOver && _game.turn == _human && _game.position.isLegal(premove)) {
+      _onMove(premove);
+    }
   }
 
   void _undo() {
@@ -2705,6 +2784,7 @@ class _AiGamePageState extends State<AiGamePage> {
     if (_isOver) {
       return;
     }
+    _controller.premove = null;
     setState(() => _resigned = true);
     _armResultEffect();
     BoardSound.play(
@@ -2718,7 +2798,8 @@ class _AiGamePageState extends State<AiGamePage> {
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
-      enablePremoves: false,
+      // Premoves the chess.com way, while the engine thinks.
+      enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
     );
@@ -2761,8 +2842,9 @@ class _AiGamePageState extends State<AiGamePage> {
                                   _liveVerdict == null
                                       ? const {}
                                       : qualityTintHighlights(
-                                        _liveVerdict!.tint,
-                                        classColor(_liveVerdict!.cls),
+                                        kingSquares: _liveVerdict!.kingTint,
+                                        rookSquares: _liveVerdict!.rookTint,
+                                        color: classColor(_liveVerdict!.cls),
                                       ),
                             ),
                           ),

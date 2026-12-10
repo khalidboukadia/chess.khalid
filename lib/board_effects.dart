@@ -30,24 +30,41 @@ const Color kingDrawColor = Color(0xFF6E7F8D);
 /// the king-to-rook pair dartchess encodes. With no tint ([color]
 /// null) the scheme is untouched and the usual last-move highlight
 /// shows.
+/// The premove highlight: chess.com marks the queued move's squares
+/// in red (its support page: "the move will be highlighted in red on
+/// the board"), where Lichess' brown scheme uses translucent blue.
+/// The owner asked for the chess.com look exactly (2026-12-10).
+const Color premoveColor = Color(0x80E53935);
+
 ChessboardColorScheme qualityTintScheme(Color? color) {
   if (color == null) {
-    return ChessboardColorScheme.brown;
+    return ChessboardColorScheme.brown.copyWith(validPremoves: premoveColor);
   }
   return ChessboardColorScheme.brown.copyWith(
     lastMove: const HighlightDetails(solidColor: Color(0x00000000)),
+    validPremoves: premoveColor,
   );
 }
 
-/// The square highlights for a move-quality tint: every square in
-/// [squares] filled with [color] at the same strength the last-move
-/// highlight used before.
-Map<Square, HighlightDetails> qualityTintHighlights(
-  Set<Square> squares,
-  Color color,
-) => {
-  for (final square in squares)
+/// The rook squares' tint when castling: a different colour from
+/// the king squares, at the owner's request (2026-12-10), so the
+/// two pieces' paths read apart. Blue is free — no move class uses
+/// it — and the king squares keep carrying the class colour.
+const Color rookTintColor = Color(0xFF4A90D9);
+
+/// The square highlights for a move-quality tint: the king (or
+/// moved piece) squares filled with the class [color], the rook
+/// squares of a castling move filled with [rookTintColor], both at
+/// the strength the last-move highlight used before.
+Map<Square, HighlightDetails> qualityTintHighlights({
+  required Set<Square> kingSquares,
+  required Set<Square> rookSquares,
+  required Color color,
+}) => {
+  for (final square in kingSquares)
     square: HighlightDetails(solidColor: color.withValues(alpha: 0.55)),
+  for (final square in rookSquares)
+    square: HighlightDetails(solidColor: rookTintColor.withValues(alpha: 0.55)),
 };
 
 /// Where a played move's quality badge and square tint belong.
@@ -58,8 +75,9 @@ Map<Square, HighlightDetails> qualityTintHighlights(
 /// a1/h1-style corners and tinted the wrong pair (the owner's
 /// screenshot, 2026-12-10). For castling the badge goes on the
 /// king's real landing square and the tint covers all four squares
-/// the king and rook left and landed on.
-({Square badge, Set<Square> tint}) moveDisplaySquares(
+/// the king and rook left and landed on — the rook pair in its own
+/// colour (see [rookTintColor]).
+({Square badge, Set<Square> kingTint, Set<Square> rookTint}) moveDisplaySquares(
   Position before,
   NormalMove move,
 ) {
@@ -71,9 +89,13 @@ Map<Square, HighlightDetails> qualityTintHighlights(
     final queenside = move.to.file < move.from.file;
     final kingTo = Square.fromCoords(File(queenside ? 2 : 6), move.from.rank);
     final rookTo = Square.fromCoords(File(queenside ? 3 : 5), move.from.rank);
-    return (badge: kingTo, tint: {move.from, kingTo, move.to, rookTo});
+    return (
+      badge: kingTo,
+      kingTint: {move.from, kingTo},
+      rookTint: {move.to, rookTo},
+    );
   }
-  return (badge: move.to, tint: {move.from, move.to});
+  return (badge: move.to, kingTint: {move.from, move.to}, rookTint: {});
 }
 
 /// The last move as the board should highlight it before any quality

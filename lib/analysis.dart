@@ -814,11 +814,17 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 squareHighlights:
                     _index > 0 && _index - 1 < _analyses.length
                         ? qualityTintHighlights(
-                          moveDisplaySquares(
-                            _positions[_index - 1],
-                            NormalMove.fromUci(_analyses[_index - 1].uci),
-                          ).tint,
-                          classColor(_analyses[_index - 1].cls),
+                          kingSquares:
+                              moveDisplaySquares(
+                                _positions[_index - 1],
+                                NormalMove.fromUci(_analyses[_index - 1].uci),
+                              ).kingTint,
+                          rookSquares:
+                              moveDisplaySquares(
+                                _positions[_index - 1],
+                                NormalMove.fromUci(_analyses[_index - 1].uci),
+                              ).rookTint,
+                          color: classColor(_analyses[_index - 1].cls),
                         )
                         : const {},
               ),
@@ -1019,15 +1025,16 @@ class _AnalysisPageState extends State<AnalysisPage> {
 /// A live verdict on the move just played: its class and the square it
 /// landed on (where the badge is drawn).
 class LiveVerdict {
-  const LiveVerdict(this.cls, this.badge, this.tint);
+  const LiveVerdict(this.cls, this.badge, this.kingTint, this.rookTint);
   final MoveClass cls;
 
   /// Where the quality badge sits (the king's landing square when
-  /// castling) and the squares tinted in the class colour while it
-  /// shows — from/to normally, all four king/rook squares when
-  /// castling. See moveDisplaySquares.
+  /// castling) and the tinted squares while it shows: the moved
+  /// piece's from/to in the class colour, plus the rook's pair in
+  /// its own colour when castling. See moveDisplaySquares.
   final Square badge;
-  final Set<Square> tint;
+  final Set<Square> kingTint;
+  final Set<Square> rookTint;
 }
 
 /// Expert evaluation of one position: Stockfish (300ms) when the
@@ -1092,7 +1099,8 @@ Future<LiveVerdict> classifyPlayedMove({
       isSacrifice: isSacrifice(position, move),
     ),
     squares.badge,
-    squares.tint,
+    squares.kingTint,
+    squares.rookTint,
   );
 }
 

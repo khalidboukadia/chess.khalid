@@ -61,8 +61,11 @@ void main() {
   });
 
   group('qualityTintScheme', () {
-    test('no colour keeps the plain brown scheme', () {
-      expect(qualityTintScheme(null), ChessboardColorScheme.brown);
+    test('no colour keeps the brown scheme with chess.com premove red', () {
+      final scheme = qualityTintScheme(null);
+      expect(scheme.validPremoves, premoveColor);
+      expect(scheme.lastMove, ChessboardColorScheme.brown.lastMove);
+      expect(scheme.lightSquare, ChessboardColorScheme.brown.lightSquare);
     });
 
     test('a class colour hides the last-move highlight (tint is drawn '
@@ -73,10 +76,19 @@ void main() {
       // Everything else stays the brown board.
       expect(scheme.lightSquare, ChessboardColorScheme.brown.lightSquare);
       expect(scheme.darkSquare, ChessboardColorScheme.brown.darkSquare);
-      final highlights = qualityTintHighlights({Square.e2, Square.e4}, blunder);
+      final highlights = qualityTintHighlights(
+        kingSquares: {Square.e2, Square.e4},
+        rookSquares: {Square.a1},
+        color: blunder,
+      );
       expect(
         highlights[Square.e4]!.solidColor,
         blunder.withValues(alpha: 0.55),
+      );
+      // Rook squares get their own colour, not the class colour.
+      expect(
+        highlights[Square.a1]!.solidColor,
+        rookTintColor.withValues(alpha: 0.55),
       );
     });
   });
@@ -90,13 +102,15 @@ void main() {
     test('kingside: badge on g1, tint covers king and rook squares', () {
       final squares = moveDisplaySquares(position, NormalMove.fromUci('e1h1'));
       expect(squares.badge, Square.g1);
-      expect(squares.tint, {Square.e1, Square.g1, Square.h1, Square.f1});
+      expect(squares.kingTint, {Square.e1, Square.g1});
+      expect(squares.rookTint, {Square.h1, Square.f1});
     });
 
     test('queenside: badge on c1, tint covers king and rook squares', () {
       final squares = moveDisplaySquares(position, NormalMove.fromUci('e1a1'));
       expect(squares.badge, Square.c1);
-      expect(squares.tint, {Square.e1, Square.c1, Square.a1, Square.d1});
+      expect(squares.kingTint, {Square.e1, Square.c1});
+      expect(squares.rookTint, {Square.a1, Square.d1});
     });
 
     test('a normal move badges and tints from/to', () {
@@ -105,7 +119,8 @@ void main() {
         NormalMove.fromUci('e2e4'),
       );
       expect(squares.badge, Square.e4);
-      expect(squares.tint, {Square.e2, Square.e4});
+      expect(squares.kingTint, {Square.e2, Square.e4});
+      expect(squares.rookTint, isEmpty);
     });
 
     test('displayLastMove shows the king pair for castling only', () {

@@ -163,7 +163,7 @@ class MainActivity : FlutterActivity() {
         soundPool = pool
         for (name in listOf(
                 "move", "capture", "check", "win", "lose", "draw",
-                "puzzle-correct", "puzzle-wrong", "illegal",
+                "puzzle-correct", "puzzle-wrong", "illegal", "castle",
             )) {
             assets.openFd("sounds/$name.mp3").use { fd ->
                 soundIds[name] = pool.load(fd, 1)

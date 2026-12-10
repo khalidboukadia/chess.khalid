@@ -31,6 +31,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/app_icon.png
+    - assets/lang_icon.png
     - assets/win.png
     - assets/lose.png
     - assets/draw.png

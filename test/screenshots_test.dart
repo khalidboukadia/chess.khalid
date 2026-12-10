@@ -453,7 +453,12 @@ void main() {
       Setup.parseFen('r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R b KQkq - 0 1'),
     );
     final squares = moveDisplaySquares(before, NormalMove.fromUci('e8a8'));
-    final verdict = LiveVerdict(MoveClass.great, squares.badge, squares.tint);
+    final verdict = LiveVerdict(
+      MoveClass.great,
+      squares.badge,
+      squares.kingTint,
+      squares.rookTint,
+    );
     final controller = ChessboardController(
       game: GameData(
         fen: '2kr3r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQ - 1 2',
@@ -478,14 +483,50 @@ void main() {
               ),
               annotations: liveAnnotation(verdict),
               squareHighlights: qualityTintHighlights(
-                verdict.tint,
-                classColor(verdict.cls),
+                kingSquares: verdict.kingTint,
+                rookSquares: verdict.rookTint,
+                color: classColor(verdict.cls),
               ),
             ),
           ),
         ),
       ),
       '20-castling-tint',
+    );
+  });
+
+  catalogue('premove red squares', (tester) async {
+    // White has queued e2e4 while Black is to move: chess.com marks
+    // both squares red and the pawn stays on e2 until it plays.
+    final controller = ChessboardController(
+      game: const GameData(
+        fen: 'rnbqkbnr/pppp1ppp/8/4p3/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 2',
+        lastMove: NormalMove(from: Square.e7, to: Square.e5),
+        playerSide: PlayerSide.white,
+        validMoves: {},
+        sideToMove: Side.black,
+      ),
+    );
+    addTearDown(controller.dispose);
+    controller.premove = NormalMove.fromUci('e2e4');
+    await shoot(
+      tester,
+      themed(
+        Scaffold(
+          body: Center(
+            child: Chessboard(
+              controller: controller,
+              size: 360,
+              orientation: Side.white,
+              settings: ChessboardSettings(
+                colorScheme: qualityTintScheme(null),
+                enablePremoves: true,
+              ),
+            ),
+          ),
+        ),
+      ),
+      '21-premove',
     );
   });
 }
