@@ -412,6 +412,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
   String? _wrongSan;
   Timer? _wrongTimer;
   Timer? _winTimer;
+  Timer? _replyTimer;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
 
   @override
@@ -426,6 +427,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
   void dispose() {
     _wrongTimer?.cancel();
     _winTimer?.cancel();
+    _replyTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
@@ -486,8 +488,33 @@ class _PuzzlePageState extends State<PuzzlePage> {
     _illegal.onMovePlayed();
     final position = _session.position;
     final san = position.makeSan(move).$2;
+    // The opponent's scripted reply, for its board sound.
+    String? replySan;
+    if (move.uci == _session.expectedUci &&
+        _session.step + 1 < _session.puzzle.moves.length) {
+      final afterMine = position.play(move);
+      replySan =
+          afterMine
+              .makeSan(
+                NormalMove.fromUci(_session.puzzle.moves[_session.step + 1]),
+              )
+              .$2;
+    }
     if (_session.tryMove(move)) {
-      BoardSound.play('puzzle-correct');
+      // Same board sounds as every other mode (owner's order
+      // 2026-12-10: the puzzle board is not isolated) — move,
+      // capture, check and castle by SAN, for my move and then the
+      // opponent's reply a beat later.
+      BoardSound.play(BoardSound.forSan(san));
+      if (replySan != null) {
+        final reply = replySan;
+        _replyTimer?.cancel();
+        _replyTimer = Timer(const Duration(milliseconds: 320), () {
+          if (mounted) {
+            BoardSound.play(BoardSound.forSan(reply));
+          }
+        });
+      }
       if (_session.isSolved) {
         _winTimer?.cancel();
         _winTimer = Timer(const Duration(milliseconds: 450), () {
@@ -543,6 +570,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
   void _clearTransient() {
     _wrongTimer?.cancel();
     _winTimer?.cancel();
+    _replyTimer?.cancel();
     _wrongPosition = null;
     _wrongMove = null;
     _wrongSan = null;
@@ -550,6 +578,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
   }
 
   void _reset() {
+    BoardSound.play('move');
     _clearTransient();
     setState(() {
       _session = PuzzleSession(widget.pool[_index]);

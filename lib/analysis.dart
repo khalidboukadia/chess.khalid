@@ -10,6 +10,7 @@ import 'engine.dart';
 import 'stockfish.dart';
 import 'game.dart';
 import 'l10n.dart';
+import 'sound.dart';
 import 'board_effects.dart';
 
 // The app palette (same values as main.dart).
@@ -479,6 +480,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
     if (clamped == _index) {
       return;
     }
+    BoardSound.play('move');
     setState(() {
       _index = clamped;
       _controller.updatePosition(_dataFor(_index));

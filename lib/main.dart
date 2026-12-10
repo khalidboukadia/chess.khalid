@@ -702,6 +702,7 @@ class _GamePageState extends State<GamePage> {
     if (!_game.canUndo) {
       return;
     }
+    BoardSound.play('move');
     _game.undo();
     _clearLive();
     _disarmResultEffect();
@@ -2841,6 +2842,7 @@ class _AiGamePageState extends State<AiGamePage> {
     if (_thinking || !_game.canUndo) {
       return;
     }
+    BoardSound.play('move');
     // Take back the engine's reply and your last move together, so it is
     // your turn again on the position you remember.
     _game.undo();
