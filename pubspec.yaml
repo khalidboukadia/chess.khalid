@@ -35,7 +35,6 @@ flutter:
     - assets/lose.png
     - assets/draw.png
     - assets/save.png
-    - assets/lang_icon.png
     - assets/puzzles.json.gz
     - assets/openings.json.gz
     - assets/flair/

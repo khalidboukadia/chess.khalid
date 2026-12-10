@@ -228,10 +228,6 @@ class _HomePageState extends State<HomePage> {
                       ),
                       child: Column(
                         children: [
-                          const Row(
-                            mainAxisAlignment: MainAxisAlignment.end,
-                            children: [_LangButton()],
-                          ),
                           const Spacer(),
                           Image.asset(
                             'assets/app_icon.png',
@@ -557,7 +553,10 @@ class _GamePageState extends State<GamePage> {
     final position = _game.position;
     return GameData(
       fen: position.fen,
-      lastMove: _game.lastMove,
+      lastMove: displayLastMove(
+        _game.lastMove,
+        _game.sans.isEmpty ? null : _game.sans.last,
+      ),
       playerSide:
           position.turn == Side.white ? PlayerSide.white : PlayerSide.black,
       validMoves: makeLegalMoves(position),
@@ -578,6 +577,7 @@ class _GamePageState extends State<GamePage> {
 
   Map<Square, Annotation> _liveAnnotations = const {};
   LiveVerdict? _liveVerdict;
+  final IllegalMoveDetector _illegal = IllegalMoveDetector();
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -635,9 +635,24 @@ class _GamePageState extends State<GamePage> {
     _liveToken++;
     _liveAnnotations = const {};
     _liveVerdict = null;
+    _illegal.reset();
+  }
+
+  void _onTouchedSquare(Square square) {
+    final position = _game.position;
+    final illegal = _illegal.onTouchDown(
+      square,
+      ownPieces:
+          _game.isGameOver ? const {} : piecesOf(position, position.turn),
+      validMoves: _game.isGameOver ? const {} : makeLegalMoves(position),
+    );
+    if (illegal) {
+      BoardSound.play('illegal');
+    }
   }
 
   void _onMove(Move move, {bool? viaDragAndDrop}) {
+    _illegal.onMovePlayed();
     final fenBefore = _game.position.fen;
     if (_game.play(move)) {
       _resultDismissed = false;
@@ -744,13 +759,27 @@ class _GamePageState extends State<GamePage> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Chessboard(
-                            controller: _controller,
-                            size: boardSize,
-                            settings: settings,
+                          BoardTouchTracker(
+                            boardSize: boardSize,
                             orientation: orientation,
-                            onMove: _onMove,
-                            annotations: _liveAnnotations,
+                            detector: _illegal,
+                            onIllegal: () => BoardSound.play('illegal'),
+                            child: Chessboard(
+                              controller: _controller,
+                              size: boardSize,
+                              settings: settings,
+                              orientation: orientation,
+                              onMove: _onMove,
+                              onTouchedSquare: _onTouchedSquare,
+                              annotations: _liveAnnotations,
+                              squareHighlights:
+                                  _liveVerdict == null
+                                      ? const {}
+                                      : qualityTintHighlights(
+                                        _liveVerdict!.tint,
+                                        classColor(_liveVerdict!.cls),
+                                      ),
+                            ),
                           ),
                           if (_game.isGameOver)
                             _kingMarkers(
@@ -1282,68 +1311,6 @@ class _ListCard extends StatelessWidget {
   }
 }
 
-/// The language switcher: the owner's language icon, small in the home
-/// page's top corner. Tapping it opens the language menu; the choice is
-/// remembered on the phone.
-class _LangButton extends StatelessWidget {
-  const _LangButton();
-
-  @override
-  Widget build(BuildContext context) {
-    final current = langNotifier.value;
-    return PopupMenuButton<AppLang>(
-      tooltip: '',
-      color: _surface2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      onSelected: (lang) {
-        langNotifier.value = lang;
-        GameStorage.saveLang(lang.name);
-      },
-      itemBuilder:
-          (context) => [
-            for (final lang in AppLang.values)
-              PopupMenuItem<AppLang>(
-                value: lang,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      lang == AppLang.ar ? 'العربية' : 'English',
-                      style: TextStyle(
-                        color: lang == current ? _accent : _ink,
-                        fontWeight:
-                            lang == current ? FontWeight.w700 : FontWeight.w400,
-                      ),
-                    ),
-                    if (lang == current) ...[
-                      const SizedBox(width: 10),
-                      const Icon(Icons.check, size: 18, color: _accent),
-                    ],
-                  ],
-                ),
-              ),
-          ],
-      child: Container(
-        width: 42,
-        height: 42,
-        decoration: BoxDecoration(
-          color: _surface1,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: _ink.withValues(alpha: 0.07)),
-        ),
-        alignment: Alignment.center,
-        child: Image.asset(
-          'assets/lang_icon.png',
-          width: 24,
-          height: 24,
-          color: _ink,
-          colorBlendMode: BlendMode.srcIn,
-        ),
-      ),
-    );
-  }
-}
-
 class _TwoPhonesCard extends StatelessWidget {
   const _TwoPhonesCard({required this.onTap});
 
@@ -1710,7 +1677,10 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     final myTurn = position.turn == _mySide && !_isOver;
     return GameData(
       fen: position.fen,
-      lastMove: _game.lastMove,
+      lastMove: displayLastMove(
+        _game.lastMove,
+        _game.sans.isEmpty ? null : _game.sans.last,
+      ),
       playerSide: _mySide == Side.white ? PlayerSide.white : PlayerSide.black,
       validMoves:
           myTurn ? makeLegalMoves(position) : const <Square, Set<Square>>{},
@@ -1731,6 +1701,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   Map<Square, Annotation> _liveAnnotations = const {};
   LiveVerdict? _liveVerdict;
+  final IllegalMoveDetector _illegal = IllegalMoveDetector();
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -1788,6 +1759,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _liveToken++;
     _liveAnnotations = const {};
     _liveVerdict = null;
+    _illegal.reset();
   }
 
   void _playSound() {
@@ -1803,7 +1775,21 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     BoardSound.play(BoardSound.forSan(_game.sans.last));
   }
 
+  void _onTouchedSquare(Square square) {
+    final position = _game.position;
+    final myTurn = _game.turn == _mySide && !_isOver;
+    final illegal = _illegal.onTouchDown(
+      square,
+      ownPieces: myTurn ? piecesOf(position, _mySide) : const {},
+      validMoves: myTurn ? makeLegalMoves(position) : const {},
+    );
+    if (illegal) {
+      BoardSound.play('illegal');
+    }
+  }
+
   void _onMove(Move move, {bool? viaDragAndDrop}) {
+    _illegal.onMovePlayed();
     if (_isOver || _game.turn != _mySide) {
       return;
     }
@@ -1981,13 +1967,27 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Chessboard(
-                            controller: _controller,
-                            size: boardSize,
-                            settings: settings,
+                          BoardTouchTracker(
+                            boardSize: boardSize,
                             orientation: _mySide,
-                            onMove: _onMove,
-                            annotations: _liveAnnotations,
+                            detector: _illegal,
+                            onIllegal: () => BoardSound.play('illegal'),
+                            child: Chessboard(
+                              controller: _controller,
+                              size: boardSize,
+                              settings: settings,
+                              orientation: _mySide,
+                              onMove: _onMove,
+                              onTouchedSquare: _onTouchedSquare,
+                              annotations: _liveAnnotations,
+                              squareHighlights:
+                                  _liveVerdict == null
+                                      ? const {}
+                                      : qualityTintHighlights(
+                                        _liveVerdict!.tint,
+                                        classColor(_liveVerdict!.cls),
+                                      ),
+                            ),
                           ),
                           if (_isOver)
                             _kingMarkers(
@@ -2440,7 +2440,10 @@ class _AiGamePageState extends State<AiGamePage> {
     final humanTurn = position.turn == _human && !_thinking && !_isOver;
     return GameData(
       fen: position.fen,
-      lastMove: _game.lastMove,
+      lastMove: displayLastMove(
+        _game.lastMove,
+        _game.sans.isEmpty ? null : _game.sans.last,
+      ),
       playerSide: _human == Side.white ? PlayerSide.white : PlayerSide.black,
       validMoves:
           humanTurn ? makeLegalMoves(position) : const <Square, Set<Square>>{},
@@ -2461,6 +2464,7 @@ class _AiGamePageState extends State<AiGamePage> {
 
   Map<Square, Annotation> _liveAnnotations = const {};
   LiveVerdict? _liveVerdict;
+  final IllegalMoveDetector _illegal = IllegalMoveDetector();
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -2518,6 +2522,7 @@ class _AiGamePageState extends State<AiGamePage> {
     _liveToken++;
     _liveAnnotations = const {};
     _liveVerdict = null;
+    _illegal.reset();
   }
 
   void _playSound() {
@@ -2533,7 +2538,21 @@ class _AiGamePageState extends State<AiGamePage> {
     BoardSound.play(BoardSound.forSan(_game.sans.last));
   }
 
+  void _onTouchedSquare(Square square) {
+    final position = _game.position;
+    final humanTurn = _game.turn == _human && !_thinking && !_isOver;
+    final illegal = _illegal.onTouchDown(
+      square,
+      ownPieces: humanTurn ? piecesOf(position, _human) : const {},
+      validMoves: humanTurn ? makeLegalMoves(position) : const {},
+    );
+    if (illegal) {
+      BoardSound.play('illegal');
+    }
+  }
+
   void _onMove(Move move, {bool? viaDragAndDrop}) {
+    _illegal.onMovePlayed();
     if (_isOver || _thinking || _game.turn != _human) {
       return;
     }
@@ -2725,13 +2744,27 @@ class _AiGamePageState extends State<AiGamePage> {
                       child: Stack(
                         clipBehavior: Clip.none,
                         children: [
-                          Chessboard(
-                            controller: _controller,
-                            size: boardSize,
-                            settings: settings,
+                          BoardTouchTracker(
+                            boardSize: boardSize,
                             orientation: _human,
-                            onMove: _onMove,
-                            annotations: _liveAnnotations,
+                            detector: _illegal,
+                            onIllegal: () => BoardSound.play('illegal'),
+                            child: Chessboard(
+                              controller: _controller,
+                              size: boardSize,
+                              settings: settings,
+                              orientation: _human,
+                              onMove: _onMove,
+                              onTouchedSquare: _onTouchedSquare,
+                              annotations: _liveAnnotations,
+                              squareHighlights:
+                                  _liveVerdict == null
+                                      ? const {}
+                                      : qualityTintHighlights(
+                                        _liveVerdict!.tint,
+                                        classColor(_liveVerdict!.cls),
+                                      ),
+                            ),
                           ),
                           if (_isOver)
                             _kingMarkers(

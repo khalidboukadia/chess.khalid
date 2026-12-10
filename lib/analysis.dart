@@ -460,7 +460,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
     return GameData(
       fen: position.fen,
       lastMove:
-          index > 0 ? NormalMove.fromUci(widget.movesUci[index - 1]) : null,
+          index > 0
+              ? displayLastMove(
+                NormalMove.fromUci(widget.movesUci[index - 1]),
+                _sans[index - 1],
+              )
+              : null,
       playerSide: PlayerSide.none,
       validMoves: const {},
       sideToMove: position.turn,
@@ -544,9 +549,8 @@ class _AnalysisPageState extends State<AnalysisPage> {
       return const {};
     }
     final move = NormalMove.fromUci(analysis.uci);
-    return {
-      move.to: Annotation(symbol: symbol, color: classColor(analysis.cls)),
-    };
+    final badge = moveDisplaySquares(_positions[_index - 1], move).badge;
+    return {badge: Annotation(symbol: symbol, color: classColor(analysis.cls))};
   }
 
   int _evalWhiteAt(int index) {
@@ -807,6 +811,16 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 ),
                 shapes: _shapes(),
                 annotations: _annotations(),
+                squareHighlights:
+                    _index > 0 && _index - 1 < _analyses.length
+                        ? qualityTintHighlights(
+                          moveDisplaySquares(
+                            _positions[_index - 1],
+                            NormalMove.fromUci(_analyses[_index - 1].uci),
+                          ).tint,
+                          classColor(_analyses[_index - 1].cls),
+                        )
+                        : const {},
               ),
             ],
           );
@@ -1005,20 +1019,29 @@ class _AnalysisPageState extends State<AnalysisPage> {
 /// A live verdict on the move just played: its class and the square it
 /// landed on (where the badge is drawn).
 class LiveVerdict {
-  const LiveVerdict(this.cls, this.from, this.dest);
+  const LiveVerdict(this.cls, this.badge, this.tint);
   final MoveClass cls;
 
-  /// The square the graded move came from and landed on; both are
-  /// tinted in the class colour while the badge shows.
-  final Square from;
-  final Square dest;
+  /// Where the quality badge sits (the king's landing square when
+  /// castling) and the squares tinted in the class colour while it
+  /// shows — from/to normally, all four king/rook squares when
+  /// castling. See moveDisplaySquares.
+  final Square badge;
+  final Set<Square> tint;
 }
 
-/// Expert evaluation of one position: Stockfish (800ms) when the
+/// Expert evaluation of one position: Stockfish (300ms) when the
 /// native engine is available, the Dart engine at expert depth
 /// otherwise. Same (bestMoveUci, scoreCp) shape as [analyzeFen].
+///
+/// 300ms, not the original 800ms: a 40-move review was 41 sequential
+/// searches ≈ 33 seconds of waiting (the owner flagged the analysis
+/// page as slow, 2026-12-10). Stockfish 13 at 300ms is still far
+/// stronger than the win%-band classification needs, and positions
+/// already evaluated during live play are reused from the engine
+/// cache, so reviewing a just-played game is near-instant.
 Future<(String, int)> evalExpertFen(String fen) async {
-  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 800);
+  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 300);
   if (sf != null) {
     return sf;
   }
@@ -1060,6 +1083,7 @@ Future<LiveVerdict> classifyPlayedMove({
   final after = await evalLiveFen(fenAfter);
   final position = Chess.fromSetup(Setup.parseFen(fenBefore));
   final move = NormalMove.fromUci(uci);
+  final squares = moveDisplaySquares(position, move);
   return LiveVerdict(
     classifyMove(
       winBefore: winPercent(before.$2),
@@ -1067,14 +1091,14 @@ Future<LiveVerdict> classifyPlayedMove({
       isBest: before.$1 == uci,
       isSacrifice: isSacrifice(position, move),
     ),
-    move.from,
-    move.to,
+    squares.badge,
+    squares.tint,
   );
 }
 
 /// The board badge for a live verdict, in the class colour.
 Map<Square, Annotation> liveAnnotation(LiveVerdict verdict) => {
-  verdict.dest: Annotation(
+  verdict.badge: Annotation(
     symbol: classGlyph(verdict.cls),
     color: classColor(verdict.cls),
   ),

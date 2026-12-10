@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -7,6 +8,7 @@ import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'board_effects.dart';
 import 'l10n.dart';
 import 'sound.dart';
 import 'storage.dart';
@@ -403,6 +405,15 @@ class _PuzzlePageState extends State<PuzzlePage> {
   bool _showHint = false;
   bool _recorded = false;
 
+  /// A legal-but-wrong solver move, shown on the board briefly
+  /// before the piece returns (the owner's spec, 2026-12-10).
+  Position? _wrongPosition;
+  NormalMove? _wrongMove;
+  String? _wrongSan;
+  Timer? _wrongTimer;
+  Timer? _winTimer;
+  final IllegalMoveDetector _illegal = IllegalMoveDetector();
+
   @override
   void initState() {
     super.initState();
@@ -413,11 +424,27 @@ class _PuzzlePageState extends State<PuzzlePage> {
 
   @override
   void dispose() {
+    _wrongTimer?.cancel();
+    _winTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
 
   GameData _data() {
+    final wrong = _wrongPosition;
+    if (wrong != null) {
+      // The wrong move sits on the board for a moment, unplayable,
+      // then _data() returns the real position and it slides back.
+      return GameData(
+        fen: wrong.fen,
+        lastMove: displayLastMove(_wrongMove, _wrongSan),
+        playerSide: PlayerSide.none,
+        validMoves: const {},
+        sideToMove: wrong.turn,
+        kingSquareInCheck:
+            wrong.isCheck ? wrong.board.kingOf(wrong.turn) : null,
+      );
+    }
     final position = _session.position;
     return GameData(
       fen: position.fen,
@@ -442,13 +469,32 @@ class _PuzzlePageState extends State<PuzzlePage> {
     _controller.updatePosition(_data());
   }
 
+  void _onTouchedSquare(Square square) {
+    final canMove = !_session.isSolved && _wrongPosition == null;
+    final illegal = _illegal.onTouchDown(
+      square,
+      ownPieces:
+          canMove ? piecesOf(_session.position, _session.solverSide) : const {},
+      validMoves: canMove ? _session.validMoves : const {},
+    );
+    if (illegal) {
+      BoardSound.play('illegal');
+    }
+  }
+
   void _onMove(Move move, {bool? viaDragAndDrop}) {
-    final san = _session.position.makeSan(move).$2;
+    _illegal.onMovePlayed();
+    final position = _session.position;
+    final san = position.makeSan(move).$2;
     if (_session.tryMove(move)) {
+      BoardSound.play('puzzle-correct');
       if (_session.isSolved) {
-        BoardSound.play('win');
-      } else {
-        BoardSound.play(BoardSound.forSan(san));
+        _winTimer?.cancel();
+        _winTimer = Timer(const Duration(milliseconds: 450), () {
+          if (mounted) {
+            BoardSound.play('win');
+          }
+        });
       }
       setState(() {
         _feedback = _session.isSolved ? tr('puzzleSolved') : tr('correctMove');
@@ -461,10 +507,29 @@ class _PuzzlePageState extends State<PuzzlePage> {
         _recordSolved();
       }
     } else {
+      // Legal chess move, wrong for the puzzle: it lands on the
+      // chosen square, the wrong sound plays, then the piece
+      // returns to where it was.
+      BoardSound.play('puzzle-wrong');
+      _wrongTimer?.cancel();
       setState(() {
         _feedback = tr('wrongMove');
         _feedbackGood = false;
-        _sync(); // snap the piece back
+        _wrongPosition = position.play(move);
+        _wrongMove = move is NormalMove ? move : null;
+        _wrongSan = san;
+        _sync();
+      });
+      _wrongTimer = Timer(const Duration(milliseconds: 650), () {
+        if (!mounted) {
+          return;
+        }
+        setState(() {
+          _wrongPosition = null;
+          _wrongMove = null;
+          _wrongSan = null;
+          _sync();
+        });
       });
     }
   }
@@ -475,7 +540,17 @@ class _PuzzlePageState extends State<PuzzlePage> {
     await SolvedPuzzles.saveSolved(solved);
   }
 
+  void _clearTransient() {
+    _wrongTimer?.cancel();
+    _winTimer?.cancel();
+    _wrongPosition = null;
+    _wrongMove = null;
+    _wrongSan = null;
+    _illegal.reset();
+  }
+
   void _reset() {
+    _clearTransient();
     setState(() {
       _session = PuzzleSession(widget.pool[_index]);
       _feedback = '';
@@ -490,6 +565,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
       Navigator.of(context).pop();
       return;
     }
+    _clearTransient();
     setState(() {
       _index++;
       _session = PuzzleSession(widget.pool[_index]);
@@ -570,30 +646,42 @@ class _PuzzlePageState extends State<PuzzlePage> {
               padding: const EdgeInsets.symmetric(horizontal: 12),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  return Chessboard(
-                    controller: _controller,
-                    size: constraints.maxWidth,
+                  return BoardTouchTracker(
+                    boardSize: constraints.maxWidth,
                     orientation: solver,
-                    settings: const ChessboardSettings(
-                      enablePremoves: false,
-                      drawShape: DrawShapeOptions(enable: false),
-                      animationDuration: Duration(milliseconds: 200),
+                    detector: _illegal,
+                    onIllegal: () => BoardSound.play('illegal'),
+                    child: Chessboard(
+                      controller: _controller,
+                      size: constraints.maxWidth,
+                      orientation: solver,
+                      settings: const ChessboardSettings(
+                        enablePremoves: false,
+                        drawShape: DrawShapeOptions(enable: false),
+                        animationDuration: Duration(milliseconds: 200),
+                      ),
+                      onMove: _onMove,
+                      onTouchedSquare: _onTouchedSquare,
+                      shapes:
+                          _showHint && !_session.isSolved
+                              ? {
+                                Arrow(
+                                  color: _accent.withValues(alpha: 0.85),
+                                  orig:
+                                      NormalMove.fromUci(
+                                        _session.expectedUci,
+                                      ).from,
+                                  dest:
+                                      moveDisplaySquares(
+                                        _session.position,
+                                        NormalMove.fromUci(
+                                          _session.expectedUci,
+                                        ),
+                                      ).badge,
+                                ),
+                              }
+                              : const {},
                     ),
-                    onMove: _onMove,
-                    shapes:
-                        _showHint && !_session.isSolved
-                            ? {
-                              Arrow(
-                                color: _accent.withValues(alpha: 0.85),
-                                orig:
-                                    NormalMove.fromUci(
-                                      _session.expectedUci,
-                                    ).from,
-                                dest:
-                                    NormalMove.fromUci(_session.expectedUci).to,
-                              ),
-                            }
-                            : const {},
                   );
                 },
               ),

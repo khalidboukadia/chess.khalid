@@ -22,16 +22,215 @@ const Color kingWinColor = Color(0xFF80A54A);
 const Color kingLoseColor = Color(0xFFCB3229);
 const Color kingDrawColor = Color(0xFF6E7F8D);
 
-/// The board colour scheme with the last-move highlight (both the
-/// from and to squares) tinted [color] — the move-quality class
-/// colour — or the plain brown scheme when [color] is null.
+/// The board colour scheme while a move-quality tint is showing:
+/// the plain brown scheme, but with the last-move highlight made
+/// transparent because the tint itself is drawn through the board's
+/// squareHighlights (see [qualityTintHighlights]) — that is what
+/// lets castling tint all four king/rook squares instead of only
+/// the king-to-rook pair dartchess encodes. With no tint ([color]
+/// null) the scheme is untouched and the usual last-move highlight
+/// shows.
 ChessboardColorScheme qualityTintScheme(Color? color) {
   if (color == null) {
     return ChessboardColorScheme.brown;
   }
   return ChessboardColorScheme.brown.copyWith(
-    lastMove: HighlightDetails(solidColor: color.withValues(alpha: 0.55)),
+    lastMove: const HighlightDetails(solidColor: Color(0x00000000)),
   );
+}
+
+/// The square highlights for a move-quality tint: every square in
+/// [squares] filled with [color] at the same strength the last-move
+/// highlight used before.
+Map<Square, HighlightDetails> qualityTintHighlights(
+  Set<Square> squares,
+  Color color,
+) => {
+  for (final square in squares)
+    square: HighlightDetails(solidColor: color.withValues(alpha: 0.55)),
+};
+
+/// Where a played move's quality badge and square tint belong.
+///
+/// Normally the badge sits on the landing square and the tint covers
+/// from/to. Castling is the exception: dartchess encodes it as the
+/// king moving onto the rook's square (e1h1), which put the badge on
+/// a1/h1-style corners and tinted the wrong pair (the owner's
+/// screenshot, 2026-12-10). For castling the badge goes on the
+/// king's real landing square and the tint covers all four squares
+/// the king and rook left and landed on.
+({Square badge, Set<Square> tint}) moveDisplaySquares(
+  Position before,
+  NormalMove move,
+) {
+  final piece = before.board.pieceAt(move.from);
+  final target = before.board.pieceAt(move.to);
+  if (piece?.role == Role.king &&
+      target?.role == Role.rook &&
+      target?.color == piece?.color) {
+    final queenside = move.to.file < move.from.file;
+    final kingTo = Square.fromCoords(File(queenside ? 2 : 6), move.from.rank);
+    final rookTo = Square.fromCoords(File(queenside ? 3 : 5), move.from.rank);
+    return (badge: kingTo, tint: {move.from, kingTo, move.to, rookTo});
+  }
+  return (badge: move.to, tint: {move.from, move.to});
+}
+
+/// The last move as the board should highlight it before any quality
+/// verdict lands: castling shows the king's real from/to pair
+/// instead of the king-to-rook encoding, everything else is itself.
+Move? displayLastMove(Move? move, String? san) {
+  if (move is NormalMove && san != null && san.startsWith('O-O')) {
+    final queenside = san.startsWith('O-O-O');
+    return NormalMove(
+      from: move.from,
+      to: Square.fromCoords(File(queenside ? 2 : 6), move.from.rank),
+    );
+  }
+  return move;
+}
+
+/// The squares holding [side]'s pieces in [position].
+Set<Square> piecesOf(Position position, Side side) => {
+  for (final square in Square.values)
+    if (position.board.pieceAt(square)?.color == side) square,
+};
+
+/// Detects attempts to play an illegal move, so the illegal-move
+/// sound can play the way chess.com does it: dragging an own piece
+/// onto a square it cannot move to, or tapping such a square while
+/// a piece is selected. Chessground itself reports neither (only
+/// completed moves and square touches), so the pages feed this the
+/// touch-down square (onTouchedSquare) and the pointer-up square
+/// (see [BoardTouchTracker]) plus whose pieces may move.
+///
+/// Pure logic, unit-tested; returns true exactly when the sound
+/// should play.
+class IllegalMoveDetector {
+  Square? _selected;
+  Square? _downSquare;
+  Set<Square>? _downDests;
+  bool _downWasSelected = false;
+
+  void reset() {
+    _selected = null;
+    _downSquare = null;
+    _downDests = null;
+    _downWasSelected = false;
+  }
+
+  /// A move was actually played: any selection is gone.
+  void onMovePlayed() => reset();
+
+  /// Pointer went down on [square]. [ownPieces] are the squares of
+  /// the pieces the user may move right now (empty when it is not
+  /// their turn or the game is over); [validMoves] the legal moves.
+  bool onTouchDown(
+    Square square, {
+    required Set<Square> ownPieces,
+    required ValidMoves validMoves,
+  }) {
+    _downSquare = square;
+    _downDests =
+        ownPieces.contains(square)
+            ? (validMoves[square] ?? const <Square>{})
+            : null;
+    _downWasSelected = _selected == square;
+    final selected = _selected;
+    if (selected != null && square != selected) {
+      if ((validMoves[selected] ?? const <Square>{}).contains(square)) {
+        _selected = null; // the move itself is about to happen
+        return false;
+      }
+      if (ownPieces.contains(square)) {
+        _selected = square; // switch selection, no complaint
+        return false;
+      }
+      _selected = null;
+      return true; // tapped an illegal destination
+    }
+    if (ownPieces.contains(square)) {
+      _selected = square;
+    }
+    return false;
+  }
+
+  /// Pointer went up on [square] (null when released off the board).
+  bool onPointerUp(Square? square) {
+    final down = _downSquare;
+    final dests = _downDests;
+    final wasSelected = _downWasSelected;
+    _downSquare = null;
+    _downDests = null;
+    _downWasSelected = false;
+    if (down == null || square == null) {
+      return false;
+    }
+    if (square == down) {
+      // A plain tap: tapping the already-selected piece deselects it.
+      if (wasSelected) {
+        _selected = null;
+      }
+      return false;
+    }
+    if (dests == null) {
+      return false; // did not drag an own movable piece
+    }
+    if (dests.contains(square)) {
+      _selected = null; // legal drop; onMove handles the rest
+      return false;
+    }
+    _selected = null;
+    return true; // dragged onto an illegal square
+  }
+}
+
+/// Wraps a chessboard and reports pointer-up squares to an
+/// [IllegalMoveDetector], playing [onIllegal] when it fires. The
+/// touch-down half is fed by the board's own onTouchedSquare, which
+/// the page wires to the same detector.
+class BoardTouchTracker extends StatelessWidget {
+  const BoardTouchTracker({
+    super.key,
+    required this.boardSize,
+    required this.orientation,
+    required this.detector,
+    required this.onIllegal,
+    required this.child,
+  });
+
+  final double boardSize;
+  final Side orientation;
+  final IllegalMoveDetector detector;
+  final VoidCallback onIllegal;
+  final Widget child;
+
+  Square? _squareAt(Offset local) {
+    if (boardSize <= 0) {
+      return null;
+    }
+    final col = (local.dx / (boardSize / 8)).floor();
+    final row = (local.dy / (boardSize / 8)).floor();
+    if (col < 0 || col > 7 || row < 0 || row > 7) {
+      return null;
+    }
+    final file = orientation == Side.black ? 7 - col : col;
+    final rank = orientation == Side.black ? row : 7 - row;
+    return Square.fromCoords(File(file), Rank(rank));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerUp: (event) {
+        if (detector.onPointerUp(_squareAt(event.localPosition))) {
+          onIllegal();
+        }
+      },
+      child: child,
+    );
+  }
 }
 
 /// The on-screen rect of [square] on a board of [boardSize] shown

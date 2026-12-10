@@ -15,12 +15,15 @@ import 'package:flutter/services.dart';
 /// the other Lichess sets' check sounds and supplied the chess.com
 /// check sound himself (2026-12-10); it is bundled as check.mp3 with
 /// its leading silence trimmed and its level raised to sit with the
-/// move/capture clicks.
+/// move/capture clicks. The same evening he supplied chess.com's
+/// puzzle-correct, puzzle-wrong and illegal-move sounds himself;
+/// they are bundled under those names with only their ~30ms of
+/// leading silence trimmed, levels untouched.
 class BoardSound {
   static const MethodChannel _channel = MethodChannel('matewave/sound');
 
   /// Plays a bundled sound by name ('move', 'capture', 'check', 'win',
-  /// 'lose', 'draw'). Silently does nothing where no native side exists
+  /// 'lose', 'draw', 'puzzle-correct', 'puzzle-wrong', 'illegal'). Silently does nothing where no native side exists
   /// (tests, desktop).
   static Future<void> play(String name) async {
     try {

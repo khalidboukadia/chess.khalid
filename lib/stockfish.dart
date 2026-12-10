@@ -52,7 +52,7 @@ class StockfishEngine {
   static final StreamController<String> _lines =
       StreamController<String>.broadcast();
   static Future<void> _tail = Future<void>.value();
-  static final Map<String, (String, int)> _cache = {};
+  static final Map<String, ((String, int), int)> _cache = {};
 
   static Future<bool> ensureStarted() {
     if (_started) {
@@ -109,10 +109,12 @@ class StockfishEngine {
     String fen, {
     required int moveTimeMs,
   }) async {
-    final key = '$fen|$moveTimeMs';
-    final hit = _cache[key];
-    if (hit != null) {
-      return hit;
+    final hit = _cache[fen];
+    // Reuse a cached search when it ran at least as long as asked,
+    // or at live-grading strength (150ms): reviewing a game that was
+    // just graded move by move then needs almost no new searches.
+    if (hit != null && (hit.$2 >= moveTimeMs || hit.$2 >= 150)) {
+      return hit.$1;
     }
     if (!await ensureStarted()) {
       return null;
@@ -129,8 +131,8 @@ class StockfishEngine {
     });
     final result = await completer.future;
     if (result != null) {
-      _cache[key] = result;
-      if (_cache.length > 16) {
+      _cache[fen] = (result, moveTimeMs);
+      if (_cache.length > 256) {
         _cache.remove(_cache.keys.first);
       }
     }

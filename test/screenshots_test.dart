@@ -443,4 +443,49 @@ void main() {
       matchesGoldenFile('screenshots/19-king-badges.png'),
     );
   });
+
+  catalogue('castling quality tint and badge', (tester) async {
+    // Black has just castled queenside (e8a8 in dartchess encoding):
+    // the badge must sit on the king's real square c8 and the tint
+    // must cover e8, c8, a8 and d8 — not the a8 corner from the
+    // owner's screenshot.
+    final before = Chess.fromSetup(
+      Setup.parseFen('r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R b KQkq - 0 1'),
+    );
+    final squares = moveDisplaySquares(before, NormalMove.fromUci('e8a8'));
+    final verdict = LiveVerdict(MoveClass.great, squares.badge, squares.tint);
+    final controller = ChessboardController(
+      game: GameData(
+        fen: '2kr3r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQ - 1 2',
+        lastMove: displayLastMove(NormalMove.fromUci('e8a8'), 'O-O-O'),
+        playerSide: PlayerSide.none,
+        validMoves: const {},
+        sideToMove: Side.white,
+      ),
+    );
+    addTearDown(controller.dispose);
+    await shoot(
+      tester,
+      themed(
+        Scaffold(
+          body: Center(
+            child: Chessboard(
+              controller: controller,
+              size: 360,
+              orientation: Side.white,
+              settings: ChessboardSettings(
+                colorScheme: qualityTintScheme(classColor(verdict.cls)),
+              ),
+              annotations: liveAnnotation(verdict),
+              squareHighlights: qualityTintHighlights(
+                verdict.tint,
+                classColor(verdict.cls),
+              ),
+            ),
+          ),
+        ),
+      ),
+      '20-castling-tint',
+    );
+  });
 }
