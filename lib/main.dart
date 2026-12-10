@@ -11,6 +11,7 @@ import 'game.dart';
 import 'nearby.dart';
 import 'puzzles.dart';
 import 'sound.dart';
+import 'stockfish.dart';
 import 'analysis.dart';
 import 'board_effects.dart';
 import 'l10n.dart';
@@ -539,6 +540,9 @@ class _GamePageState extends State<GamePage> {
             ? LocalGame()
             : LocalGame.fromMoves(widget.resumeMoves!);
     _controller = ChessboardController(game: _buildGameData());
+    // Start Stockfish now so the first move's grade does not wait
+    // for the engine process to spawn.
+    StockfishEngine.ensureStarted();
   }
 
   @override
@@ -1687,6 +1691,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     super.initState();
     _controller = ChessboardController(game: _buildGameData());
     _sub = _bridge.events.listen(_onEvent);
+    // Start Stockfish now so the first move's grade does not wait
+    // for the engine process to spawn.
+    StockfishEngine.ensureStarted();
   }
 
   @override
@@ -2412,6 +2419,9 @@ class _AiGamePageState extends State<AiGamePage> {
   void initState() {
     super.initState();
     _controller = ChessboardController(game: _buildGameData());
+    // Start Stockfish now so the first move's grade does not wait
+    // for the engine process to spawn.
+    StockfishEngine.ensureStarted();
     if (_game.turn == _engineSide) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _engineTurn());
     }

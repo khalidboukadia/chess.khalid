@@ -1029,10 +1029,14 @@ Future<(String, int)> evalExpertFen(String fen) async {
   }
 }
 
-/// Live evaluation of one position: Stockfish (250ms) when
-/// available, the Dart engine at live depth otherwise.
+/// Live evaluation of one position: Stockfish (150ms) when
+/// available, the Dart engine at live depth otherwise. 150ms of
+/// Stockfish is far stronger than the classification bands need,
+/// and keeps the badge/tint delay after a move barely noticeable;
+/// the position before the move is normally already in the eval
+/// cache from the previous move, so one search is all that runs.
 Future<(String, int)> evalLiveFen(String fen) async {
-  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 250);
+  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 150);
   if (sf != null) {
     return sf;
   }
