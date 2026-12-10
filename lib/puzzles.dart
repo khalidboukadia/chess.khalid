@@ -448,10 +448,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
       if (_session.isSolved) {
         BoardSound.play('win');
       } else {
-        final sound = BoardSound.forSan(san);
-        if (sound != null) {
-          BoardSound.play(sound);
-        }
+        BoardSound.play(BoardSound.forSan(san));
       }
       setState(() {
         _feedback = _session.isSolved ? tr('puzzleSolved') : tr('correctMove');

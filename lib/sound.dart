@@ -10,14 +10,17 @@ import 'package:flutter/services.dart';
 /// game-lose-long and game-draw files, bundled here as win/lose/draw.
 ///
 /// The standard set has no castling or promotion sound (those play as
-/// moves, as on Lichess), and — by Lichess' own alias, Check.mp3 ->
-/// ../Silence.mp3 — a check that does not end the game is silent.
+/// moves, as on Lichess), and its own Check.mp3 is an alias to
+/// ../Silence.mp3 — a check is silent in that set. At the owner's
+/// request (2026-12-10) the check sound is therefore Lichess' SFX
+/// set's Check.mp3, copied exactly from the same lila folder
+/// (public/sound/sfx).
 class BoardSound {
   static const MethodChannel _channel = MethodChannel('matewave/sound');
 
-  /// Plays a bundled sound by name ('move', 'capture', 'win', 'lose',
-  /// 'draw'). Silently does nothing where no native side exists (tests,
-  /// desktop).
+  /// Plays a bundled sound by name ('move', 'capture', 'check', 'win',
+  /// 'lose', 'draw'). Silently does nothing where no native side exists
+  /// (tests, desktop).
   static Future<void> play(String name) async {
     try {
       await _channel.invokeMethod<void>('play', name);
@@ -29,10 +32,11 @@ class BoardSound {
   }
 
   /// The sound for a move that did NOT end the game, given its SAN.
-  /// Returns null when the set plays nothing (a non-final check).
-  static String? forSan(String san) {
+  /// A check outranks a capture, as in every Lichess set that has a
+  /// check sound.
+  static String forSan(String san) {
     if (san.contains('+') || san.contains('#')) {
-      return null; // check: silent in the standard set
+      return 'check';
     }
     if (san.contains('x')) {
       return 'capture';

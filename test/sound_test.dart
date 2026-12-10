@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:matewave/sound.dart';
 
 void main() {
-  group('BoardSound.forSan (Lichess standard set, non-final moves)', () {
+  group('BoardSound.forSan (Lichess sets, non-final moves)', () {
     test('a quiet move plays the move sound', () {
       expect(BoardSound.forSan('e4'), 'move');
       expect(BoardSound.forSan('Nf3'), 'move');
@@ -24,9 +24,14 @@ void main() {
       expect(BoardSound.forSan('exd8=Q'), 'capture');
     });
 
-    test('check is silent, exactly as the set aliases it to Silence', () {
-      expect(BoardSound.forSan('Qxf7+'), isNull);
-      expect(BoardSound.forSan('Bb5+'), isNull);
+    test('check plays the check sound (Lichess SFX set Check.mp3)', () {
+      expect(BoardSound.forSan('Bb5+'), 'check');
+      expect(BoardSound.forSan('Qh5+'), 'check');
+    });
+
+    test('a checking capture plays check, not capture', () {
+      expect(BoardSound.forSan('Qxf7+'), 'check');
+      expect(BoardSound.forSan('exd8=Q+'), 'check');
     });
   });
 

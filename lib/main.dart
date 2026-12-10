@@ -576,10 +576,7 @@ class _GamePageState extends State<GamePage> {
           BoardSound.endSound(winner: _game.winner, perspective: null),
         );
       } else {
-        final sound = BoardSound.forSan(_game.sans.last);
-        if (sound != null) {
-          BoardSound.play(sound);
-        }
+        BoardSound.play(BoardSound.forSan(_game.sans.last));
       }
       if (_game.isGameOver && widget.resumeMoves != null) {
         // A resumed game that reached its end is consumed.
@@ -1665,10 +1662,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       );
       return;
     }
-    final sound = BoardSound.forSan(_game.sans.last);
-    if (sound != null) {
-      BoardSound.play(sound);
-    }
+    BoardSound.play(BoardSound.forSan(_game.sans.last));
   }
 
   void _onMove(Move move, {bool? viaDragAndDrop}) {
@@ -2324,10 +2318,7 @@ class _AiGamePageState extends State<AiGamePage> {
       );
       return;
     }
-    final sound = BoardSound.forSan(_game.sans.last);
-    if (sound != null) {
-      BoardSound.play(sound);
-    }
+    BoardSound.play(BoardSound.forSan(_game.sans.last));
   }
 
   void _onMove(Move move, {bool? viaDragAndDrop}) {
