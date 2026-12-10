@@ -31,6 +31,11 @@ jobs:
           tar xzf sf.tar.gz
           cd Stockfish-sf_13/src
           curl -sL -o nn-62ef826d1a6d.nnue https://tests.stockfishchess.org/api/nn/nn-62ef826d1a6d.nnue
+          # SF13's Makefile predates the runner's clang: it passes
+          # -fexperimental-new-pass-manager (rejected by clang 17+)
+          # and links -lpthread (no such library in modern NDKs;
+          # pthreads live in bionic's libc).
+          sed -i 's/-fexperimental-new-pass-manager//g; s/-lpthread//g' Makefile
           mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a"
           make -j"$(nproc)" build ARCH=armv8 COMP=clang CXX="$TC/aarch64-linux-android21-clang++"
           "$TC/llvm-strip" stockfish
