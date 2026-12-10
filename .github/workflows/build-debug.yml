@@ -37,11 +37,11 @@ jobs:
           # pthreads live in bionic's libc).
           sed -i 's/-fexperimental-new-pass-manager//g; s/-lpthread//g' Makefile
           mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a"
-          make -j"$(nproc)" build ARCH=armv8 COMP=clang CXX="$TC/aarch64-linux-android21-clang++"
+          make -j"$(nproc)" build ARCH=armv8 COMP=clang CXX="$TC/aarch64-linux-android21-clang++" EXTRALDFLAGS=-static-libstdc++
           "$TC/llvm-strip" stockfish
           cp stockfish "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
           make clean
-          make -j"$(nproc)" build ARCH=armv7 COMP=clang CXX="$TC/armv7a-linux-androideabi21-clang++"
+          make -j"$(nproc)" build ARCH=armv7 COMP=clang CXX="$TC/armv7a-linux-androideabi21-clang++" EXTRALDFLAGS=-static-libstdc++
           "$TC/llvm-strip" stockfish
           cp stockfish "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a/libstockfish.so"
           ls -la "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a"
