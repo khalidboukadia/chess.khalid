@@ -137,7 +137,7 @@ void main() {
         });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('matewave/nearby'),
+          const MethodChannel('matewave/nsd'),
           (call) async => null,
         );
   });

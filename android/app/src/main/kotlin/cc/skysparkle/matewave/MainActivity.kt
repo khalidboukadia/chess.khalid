@@ -1,26 +1,11 @@
 package cc.skysparkle.matewave
 
-import android.Manifest
-import android.content.pm.PackageManager
+import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
-import android.os.Build
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import com.google.android.gms.nearby.Nearby
-import com.google.android.gms.nearby.connection.AdvertisingOptions
-import com.google.android.gms.nearby.connection.ConnectionInfo
-import com.google.android.gms.nearby.connection.ConnectionLifecycleCallback
-import com.google.android.gms.nearby.connection.ConnectionResolution
-import com.google.android.gms.nearby.connection.ConnectionsClient
-import com.google.android.gms.nearby.connection.ConnectionsStatusCodes
-import com.google.android.gms.nearby.connection.DiscoveredEndpointInfo
-import com.google.android.gms.nearby.connection.DiscoveryOptions
-import com.google.android.gms.nearby.connection.EndpointDiscoveryCallback
-import com.google.android.gms.nearby.connection.Payload
-import com.google.android.gms.nearby.connection.PayloadCallback
-import com.google.android.gms.nearby.connection.PayloadTransferUpdate
-import com.google.android.gms.nearby.connection.Strategy
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -29,124 +14,104 @@ import io.flutter.plugin.common.MethodChannel
  * Native bridges for the app:
  * - "matewave/sound": Lichess' standard board sounds in a SoundPool.
  * - "matewave/storage": the saved game, one JSON string in SharedPreferences.
- * - "matewave/nearby": two-phone play over Nearby Connections (Bluetooth +
- *   Wi-Fi Direct), fully offline. Moves travel as plain-text payloads.
+ * - "matewave/nsd": LAN discovery for two-phone play (same Wi-Fi or one
+ *   phone's hotspot). The game socket itself lives in Dart; native code
+ *   only advertises/finds the host through Android NSD (mDNS).
  */
 class MainActivity : FlutterActivity() {
     private var soundPool: SoundPool? = null
     private val soundIds = mutableMapOf<String, Int>()
 
-    private var nearbyChannel: MethodChannel? = null
-    private var connectionsClient: ConnectionsClient? = null
-    private var connectedEndpointId: String? = null
-    private var localName: String = "Matewave"
-    private var pendingPermissionResult: MethodChannel.Result? = null
+    private var nsdChannel: MethodChannel? = null
+    private var nsdManager: NsdManager? = null
+    private var multicastLock: WifiManager.MulticastLock? = null
+    private var registrationListener: NsdManager.RegistrationListener? = null
+    private var discoveryListener: NsdManager.DiscoveryListener? = null
 
-    private fun sendEvent(
-        type: String,
-        id: String? = null,
-        name: String? = null,
-        text: String? = null
-    ) {
-        val args = mutableMapOf<String, Any?>("type" to type)
-        if (id != null) args["id"] = id
-        if (name != null) args["name"] = name
-        if (text != null) args["text"] = text
-        nearbyChannel?.invokeMethod("event", args)
+    // Android NSD resolves one service at a time (pre-API 34), so
+    // found services queue up here.
+    private val resolveQueue = ArrayDeque<NsdServiceInfo>()
+    private var resolving = false
+
+    private fun sendNsdEvent(args: Map<String, Any?>) {
+        runOnUiThread { nsdChannel?.invokeMethod("event", args) }
     }
 
-    private val payloadCallback = object : PayloadCallback() {
-        override fun onPayloadReceived(endpointId: String, payload: Payload) {
-            if (payload.type == Payload.Type.BYTES) {
-                payload.asBytes()?.let {
-                    sendEvent("payload", id = endpointId, text = String(it, Charsets.UTF_8))
+    private fun acquireMulticastLock() {
+        if (multicastLock?.isHeld == true) return
+        val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+        multicastLock = wifi.createMulticastLock("chesskhalid").apply {
+            setReferenceCounted(false)
+            acquire()
+        }
+    }
+
+    private fun releaseMulticastLock() {
+        try {
+            if (multicastLock?.isHeld == true) multicastLock?.release()
+        } catch (e: Exception) {
+            // Already released.
+        }
+        multicastLock = null
+    }
+
+    private fun stopNsd() {
+        val manager = nsdManager ?: return
+        registrationListener?.let {
+            try {
+                manager.unregisterService(it)
+            } catch (e: Exception) {
+                // Was not registered.
+            }
+        }
+        registrationListener = null
+        discoveryListener?.let {
+            try {
+                manager.stopServiceDiscovery(it)
+            } catch (e: Exception) {
+                // Was not discovering.
+            }
+        }
+        discoveryListener = null
+        synchronized(resolveQueue) {
+            resolveQueue.clear()
+            resolving = false
+        }
+        releaseMulticastLock()
+    }
+
+    private fun resolveNext(manager: NsdManager) {
+        val next: NsdServiceInfo?
+        synchronized(resolveQueue) {
+            if (resolving) return
+            next = resolveQueue.removeFirstOrNull()
+            if (next == null) return
+            resolving = true
+        }
+        @Suppress("DEPRECATION")
+        manager.resolveService(next, object : NsdManager.ResolveListener {
+            override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                synchronized(resolveQueue) { resolving = false }
+                resolveNext(manager)
+            }
+
+            override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                @Suppress("DEPRECATION")
+                val host = serviceInfo.host?.hostAddress
+                if (host != null) {
+                    sendNsdEvent(
+                        mapOf(
+                            "type" to "found",
+                            "name" to serviceInfo.serviceName,
+                            "host" to host,
+                            "port" to serviceInfo.port
+                        )
+                    )
                 }
+                synchronized(resolveQueue) { resolving = false }
+                resolveNext(manager)
             }
-        }
-
-        override fun onPayloadTransferUpdate(
-            endpointId: String,
-            update: PayloadTransferUpdate
-        ) {
-        }
-    }
-
-    private val lifecycleCallback = object : ConnectionLifecycleCallback() {
-        override fun onConnectionInitiated(endpointId: String, info: ConnectionInfo) {
-            // Two friends side by side: accept automatically, no codes.
-            connectionsClient?.acceptConnection(endpointId, payloadCallback)
-            sendEvent("initiated", id = endpointId, name = info.endpointName)
-        }
-
-        override fun onConnectionResult(endpointId: String, result: ConnectionResolution) {
-            if (result.status.statusCode == ConnectionsStatusCodes.STATUS_OK) {
-                connectedEndpointId = endpointId
-                sendEvent("connected", id = endpointId)
-            }
-        }
-
-        override fun onDisconnected(endpointId: String) {
-            if (connectedEndpointId == endpointId) {
-                connectedEndpointId = null
-            }
-            sendEvent("disconnected", id = endpointId)
-        }
-    }
-
-    private val discoveryCallback = object : EndpointDiscoveryCallback() {
-        override fun onEndpointFound(endpointId: String, info: DiscoveredEndpointInfo) {
-            sendEvent("found", id = endpointId, name = info.endpointName)
-        }
-
-        override fun onEndpointLost(endpointId: String) {
-            sendEvent("lost", id = endpointId)
-        }
-    }
-
-    private fun requiredPermissions(): Array<String> {
-        val perms = mutableListOf<String>()
-        when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
-                perms += Manifest.permission.BLUETOOTH_SCAN
-                perms += Manifest.permission.BLUETOOTH_ADVERTISE
-                perms += Manifest.permission.BLUETOOTH_CONNECT
-                perms += Manifest.permission.NEARBY_WIFI_DEVICES
-            }
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                perms += Manifest.permission.BLUETOOTH_SCAN
-                perms += Manifest.permission.BLUETOOTH_ADVERTISE
-                perms += Manifest.permission.BLUETOOTH_CONNECT
-                perms += Manifest.permission.ACCESS_FINE_LOCATION
-            }
-            else -> perms += Manifest.permission.ACCESS_FINE_LOCATION
-        }
-        return perms.toTypedArray()
-    }
-
-    private fun ensurePermissions(result: MethodChannel.Result) {
-        val missing = requiredPermissions().filter {
-            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isEmpty()) {
-            result.success(true)
-            return
-        }
-        pendingPermissionResult = result
-        ActivityCompat.requestPermissions(this, missing.toTypedArray(), REQ_NEARBY)
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int,
-        permissions: Array<out String>,
-        grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == REQ_NEARBY) {
-            val ok = grantResults.isNotEmpty() &&
-                grantResults.all { it == PackageManager.PERMISSION_GRANTED }
-            pendingPermissionResult?.success(ok)
-            pendingPermissionResult = null
-        }
+        })
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -232,74 +197,87 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
-        // Two-phone play for the "matewave/nearby" channel.
-        val client = Nearby.getConnectionsClient(this)
-        connectionsClient = client
-        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "matewave/nearby")
-        nearbyChannel = channel
+        // LAN discovery for two-phone play, "matewave/nsd" channel.
+        val manager = getSystemService(Context.NSD_SERVICE) as NsdManager
+        nsdManager = manager
+        val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "matewave/nsd")
+        nsdChannel = channel
         channel.setMethodCallHandler { call, result ->
             when (call.method) {
-                "ensurePermissions" -> ensurePermissions(result)
-                "startHost" -> {
-                    localName = call.arguments as? String ?: "Matewave"
-                    client.startAdvertising(
-                        localName,
-                        SERVICE_ID,
-                        lifecycleCallback,
-                        AdvertisingOptions.Builder()
-                            .setStrategy(Strategy.P2P_STAR)
-                            .build()
-                    ).addOnSuccessListener { result.success(null) }
-                        .addOnFailureListener { e ->
-                            result.error("advertise_failed", e.message, null)
+                "register" -> {
+                    stopNsd()
+                    acquireMulticastLock()
+                    val args = call.arguments as? Map<*, *>
+                    val info = NsdServiceInfo().apply {
+                        serviceName = args?.get("name") as? String ?: "chess.khalid"
+                        serviceType = SERVICE_TYPE
+                        port = (args?.get("port") as? Int) ?: 47474
+                    }
+                    val listener = object : NsdManager.RegistrationListener {
+                        override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {}
+                        override fun onRegistrationFailed(
+                            serviceInfo: NsdServiceInfo,
+                            errorCode: Int
+                        ) {
                         }
-                }
-                "startJoin" -> {
-                    localName = call.arguments as? String ?: "Matewave"
-                    client.startDiscovery(
-                        SERVICE_ID,
-                        discoveryCallback,
-                        DiscoveryOptions.Builder()
-                            .setStrategy(Strategy.P2P_STAR)
-                            .build()
-                    ).addOnSuccessListener { result.success(null) }
-                        .addOnFailureListener { e ->
-                            result.error("discovery_failed", e.message, null)
+
+                        override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {}
+                        override fun onUnregistrationFailed(
+                            serviceInfo: NsdServiceInfo,
+                            errorCode: Int
+                        ) {
                         }
+                    }
+                    registrationListener = listener
+                    manager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+                    result.success(null)
                 }
-                "connect" -> {
-                    val id = call.arguments as? String
-                    if (id == null) {
-                        result.error("bad_args", "endpoint id missing", null)
-                    } else {
-                        client.requestConnection(localName, id, lifecycleCallback)
-                            .addOnSuccessListener { result.success(null) }
-                            .addOnFailureListener { e ->
-                                result.error("connect_failed", e.message, null)
+                "discover" -> {
+                    stopNsd()
+                    acquireMulticastLock()
+                    val listener = object : NsdManager.DiscoveryListener {
+                        override fun onDiscoveryStarted(regType: String) {}
+                        override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                            if (serviceInfo.serviceType == SERVICE_TYPE) {
+                                synchronized(resolveQueue) {
+                                    resolveQueue.addLast(serviceInfo)
+                                }
+                                resolveNext(manager)
                             }
+                        }
+
+                        override fun onServiceLost(serviceInfo: NsdServiceInfo) {
+                            sendNsdEvent(
+                                mapOf(
+                                    "type" to "lost",
+                                    "name" to serviceInfo.serviceName
+                                )
+                            )
+                        }
+
+                        override fun onDiscoveryStopped(serviceType: String) {}
+                        override fun onStartDiscoveryFailed(
+                            serviceType: String,
+                            errorCode: Int
+                        ) {
+                        }
+
+                        override fun onStopDiscoveryFailed(
+                            serviceType: String,
+                            errorCode: Int
+                        ) {
+                        }
                     }
-                }
-                "send" -> {
-                    val text = call.arguments as? String
-                    val target = connectedEndpointId
-                    if (text != null && target != null) {
-                        client.sendPayload(
-                            target,
-                            Payload.fromBytes(text.toByteArray(Charsets.UTF_8))
-                        )
-                    }
+                    discoveryListener = listener
+                    manager.discoverServices(
+                        SERVICE_TYPE,
+                        NsdManager.PROTOCOL_DNS_SD,
+                        listener
+                    )
                     result.success(null)
                 }
-                "stopSearch" -> {
-                    client.stopAdvertising()
-                    client.stopDiscovery()
-                    result.success(null)
-                }
-                "stopAll" -> {
-                    client.stopAdvertising()
-                    client.stopDiscovery()
-                    client.stopAllEndpoints()
-                    connectedEndpointId = null
+                "stop" -> {
+                    stopNsd()
                     result.success(null)
                 }
                 else -> result.notImplemented()
@@ -308,18 +286,13 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onDestroy() {
-        try {
-            connectionsClient?.stopAllEndpoints()
-        } catch (e: Exception) {
-            // Already gone.
-        }
+        stopNsd()
         soundPool?.release()
         soundPool = null
         super.onDestroy()
     }
 
     private companion object {
-        const val SERVICE_ID = "cc.skysparkle.matewave"
-        const val REQ_NEARBY = 4471
+        const val SERVICE_TYPE = "_chesskhalid._tcp"
     }
 }

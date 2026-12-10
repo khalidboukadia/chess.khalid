@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'engine.dart';
 import 'game.dart';
-import 'nearby.dart';
+import 'lan.dart';
 import 'puzzles.dart';
 import 'sound.dart';
 import 'stockfish.dart';
@@ -1392,13 +1392,15 @@ class LobbyPage extends StatefulWidget {
 }
 
 class _LobbyPageState extends State<LobbyPage> {
-  final NearbyBridge _bridge = NearbyBridge.instance;
-  StreamSubscription<NearbyEvent>? _sub;
+  final LanBridge _bridge = LanBridge.instance;
+  StreamSubscription<LanEvent>? _sub;
   final List<({String id, String name})> _found = [];
   String _status = tr('lobbyExplain');
   bool _searching = false;
   bool _isHost = false;
   bool _navigated = false;
+  String? _hostAddress;
+  final TextEditingController _addressController = TextEditingController();
 
   @override
   void initState() {
@@ -1409,13 +1411,14 @@ class _LobbyPageState extends State<LobbyPage> {
   @override
   void dispose() {
     _sub?.cancel();
+    _addressController.dispose();
     if (!_navigated) {
       _bridge.stopAll();
     }
     super.dispose();
   }
 
-  void _onEvent(NearbyEvent event) {
+  void _onEvent(LanEvent event) {
     if (!mounted) {
       return;
     }
@@ -1450,35 +1453,42 @@ class _LobbyPageState extends State<LobbyPage> {
   }
 
   Future<void> _host() async {
-    if (!await _bridge.ensurePermissions()) {
-      setState(() => _status = tr('permissionNeeded'));
-      return;
-    }
     _isHost = true;
     await _bridge.startHost('${tr('hostWord')} (${tr('white')})');
+    final address = await _bridge.localAddress();
+    if (!mounted) {
+      return;
+    }
     setState(() {
       _searching = true;
+      _hostAddress = address;
       _status = tr('waitingHost');
     });
   }
 
   Future<void> _join() async {
-    if (!await _bridge.ensurePermissions()) {
-      setState(() => _status = tr('permissionNeeded'));
-      return;
-    }
     _isHost = false;
-    await _bridge.startJoin('${tr('guestWord')} (${tr('black')})');
+    await _bridge.startJoin();
     setState(() {
       _searching = true;
       _status = tr('searching');
     });
   }
 
+  void _connectByAddress() {
+    final address = _addressController.text.trim();
+    if (address.isEmpty) {
+      return;
+    }
+    setState(() => _status = '${tr('connectingTo')} $address…');
+    _bridge.connectToAddress(address);
+  }
+
   Future<void> _cancelSearch() async {
     await _bridge.stopAll();
     setState(() {
       _searching = false;
+      _hostAddress = null;
       _found.clear();
       _status = tr('lobbyExplain');
     });
@@ -1648,11 +1658,78 @@ class _LobbyPageState extends State<LobbyPage> {
                             ),
                   )
                 else
-                  const Expanded(
+                  Expanded(
                     child: Center(
-                      child: CircularProgressIndicator(color: _accent),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const CircularProgressIndicator(color: _accent),
+                          if (_hostAddress != null) ...[
+                            const SizedBox(height: 24),
+                            Text(
+                              tr('yourAddress'),
+                              style: TextStyle(
+                                color: _ink.withValues(alpha: 0.55),
+                                fontSize: 13,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              _hostAddress!,
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(
+                                color: _ink,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
                   ),
+                if (!_isHost) ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _addressController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          textDirection: TextDirection.ltr,
+                          style: const TextStyle(color: _ink),
+                          decoration: InputDecoration(
+                            hintText: tr('enterAddress'),
+                            hintStyle: TextStyle(
+                              color: _ink.withValues(alpha: 0.4),
+                            ),
+                            filled: true,
+                            fillColor: _surface1,
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              borderSide: BorderSide.none,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      FilledButton(
+                        onPressed: _connectByAddress,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _accent,
+                          foregroundColor: _onAccent,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 20,
+                            vertical: 16,
+                          ),
+                        ),
+                        child: Text(tr('connectBtn')),
+                      ),
+                    ],
+                  ),
+                ],
                 TextButton(
                   onPressed: _cancelSearch,
                   style: TextButton.styleFrom(foregroundColor: _ink),
@@ -1681,8 +1758,8 @@ class OnlineGamePage extends StatefulWidget {
 }
 
 class _OnlineGamePageState extends State<OnlineGamePage> {
-  final NearbyBridge _bridge = NearbyBridge.instance;
-  StreamSubscription<NearbyEvent>? _sub;
+  final LanBridge _bridge = LanBridge.instance;
+  StreamSubscription<LanEvent>? _sub;
   LocalGame _game = LocalGame();
   late final ChessboardController _controller;
   final ScrollController _historyController = ScrollController();
@@ -1865,14 +1942,14 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     }
   }
 
-  void _onEvent(NearbyEvent event) {
+  void _onEvent(LanEvent event) {
     if (!mounted) {
       return;
     }
     switch (event.type) {
       case 'payload':
         final message =
-            event.text == null ? null : parseNearbyMessage(event.text!);
+            event.text == null ? null : parseLanMessage(event.text!);
         switch (message) {
           case MovesMessage(:final movesUci):
             if (!_sameMoves(movesUci, _game.movesUci)) {

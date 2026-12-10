@@ -57,7 +57,8 @@ const Map<AppLang, Map<String, String>> _strings = {
     'resignation': 'Resignation',
     'winner': 'Winner',
     'resigned': 'Resigned',
-    'lobbyNoInternet': 'No internet needed — the phones connect directly.',
+    'lobbyNoInternet':
+        'Same Wi-Fi, or one phone\'s hotspot — no internet needed.',
     'lobbyExplain':
         'One of you hosts the game and plays White; the other joins and plays Black.',
     'hostGame': 'Host a game · play White',
@@ -71,14 +72,14 @@ const Map<AppLang, Map<String, String>> _strings = {
     'connectionDropped': 'Connection dropped. Try again.',
     'waitingHost':
         'Waiting for your friend… tell him to open Two phones and tap "Join a game".',
-    'permissionNeeded':
-        'Permission needed: allow Nearby devices / Location so the phones can find each other.',
+    'yourAddress': 'Your address — your friend can type it to connect:',
+    'enterAddress': 'Host address, e.g. 192.168.1.5',
+    'connectBtn': 'Connect',
     'connected': 'Connected',
     'yourTurn': 'Your turn',
     'you': 'You',
     'aiWord': 'AI',
     'hostWord': 'Host',
-    'guestWord': 'Guest',
     'phone': 'Phone',
     'friendLeft': 'Your friend left the game',
     'backToMenu': 'Back to menu',
@@ -172,7 +173,7 @@ const Map<AppLang, Map<String, String>> _strings = {
     'resignation': 'استسلام',
     'winner': 'الفائز',
     'resigned': 'استسلم',
-    'lobbyNoInternet': 'لا حاجة للإنترنت — الهاتفان يتصلان مباشرة.',
+    'lobbyNoInternet': 'نفس الوايفاي، أو نقطة اتصال أحد الهاتفين — بلا إنترنت.',
     'lobbyExplain':
         'أحدهما يستضيف اللعبة ويلعب بالأبيض، والآخر ينضم ويلعب بالأسود.',
     'hostGame': 'استضافة لعبة · اللعب بالأبيض',
@@ -186,14 +187,14 @@ const Map<AppLang, Map<String, String>> _strings = {
     'connectionDropped': 'انقطع الاتصال. حاول مجدداً.',
     'waitingHost':
         'في انتظار صديقك… قل له أن يفتح «هاتفان» ويضغط «الانضمام إلى لعبة».',
-    'permissionNeeded':
-        'يلزم إذن: اسمح بـ «الأجهزة القريبة / الموقع» حتى يجد الهاتفان بعضهما.',
+    'yourAddress': 'عنوانك — يمكن لصديقك كتابته للاتصال:',
+    'enterAddress': 'عنوان المضيف، مثال 192.168.1.5',
+    'connectBtn': 'اتصال',
     'connected': 'متصل',
     'yourTurn': 'دورك',
     'you': 'أنت',
     'aiWord': 'الذكاء الاصطناعي',
     'hostWord': 'المضيف',
-    'guestWord': 'الضيف',
     'phone': 'الهاتف',
     'friendLeft': 'غادر صديقك اللعبة',
     'backToMenu': 'العودة إلى القائمة',
