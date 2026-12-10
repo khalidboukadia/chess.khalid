@@ -55,6 +55,8 @@ const Map<AppLang, Map<String, String>> _strings = {
     'checkWord': 'Check',
     'winsSuffix': ' wins',
     'resignation': 'Resignation',
+    'winner': 'Winner',
+    'resigned': 'Resigned',
     'lobbyNoInternet': 'No internet needed — the phones connect directly.',
     'lobbyExplain':
         'One of you hosts the game and plays White; the other joins and plays Black.',
@@ -168,6 +170,8 @@ const Map<AppLang, Map<String, String>> _strings = {
     'checkWord': 'كش',
     'winsSuffix': ' يفوز',
     'resignation': 'استسلام',
+    'winner': 'الفائز',
+    'resigned': 'استسلم',
     'lobbyNoInternet': 'لا حاجة للإنترنت — الهاتفان يتصلان مباشرة.',
     'lobbyExplain':
         'أحدهما يستضيف اللعبة ويلعب بالأبيض، والآخر ينضم ويلعب بالأسود.',

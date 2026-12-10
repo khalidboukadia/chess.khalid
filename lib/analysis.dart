@@ -10,6 +10,7 @@ import 'engine.dart';
 import 'stockfish.dart';
 import 'game.dart';
 import 'l10n.dart';
+import 'board_effects.dart';
 
 // The app palette (same values as main.dart).
 const Color _background = Color(0xFF0C0F0E);
@@ -792,10 +793,17 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 controller: _controller,
                 size: boardSize,
                 orientation: _orientation,
-                settings: const ChessboardSettings(
+                settings: ChessboardSettings(
+                  // The shown move's from/to squares take its class
+                  // colour, same as the badge on its landing square.
+                  colorScheme: qualityTintScheme(
+                    _index > 0 && _index - 1 < _analyses.length
+                        ? classColor(_analyses[_index - 1].cls)
+                        : null,
+                  ),
                   enablePremoves: false,
-                  drawShape: DrawShapeOptions(enable: false),
-                  animationDuration: Duration(milliseconds: 200),
+                  drawShape: const DrawShapeOptions(enable: false),
+                  animationDuration: const Duration(milliseconds: 200),
                 ),
                 shapes: _shapes(),
                 annotations: _annotations(),
@@ -997,8 +1005,12 @@ class _AnalysisPageState extends State<AnalysisPage> {
 /// A live verdict on the move just played: its class and the square it
 /// landed on (where the badge is drawn).
 class LiveVerdict {
-  const LiveVerdict(this.cls, this.dest);
+  const LiveVerdict(this.cls, this.from, this.dest);
   final MoveClass cls;
+
+  /// The square the graded move came from and landed on; both are
+  /// tinted in the class colour while the badge shows.
+  final Square from;
   final Square dest;
 }
 
@@ -1051,6 +1063,7 @@ Future<LiveVerdict> classifyPlayedMove({
       isBest: before.$1 == uci,
       isSacrifice: isSacrifice(position, move),
     ),
+    move.from,
     move.to,
   );
 }

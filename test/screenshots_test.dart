@@ -1,9 +1,11 @@
 import 'dart:io' as io;
 
+import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matewave/analysis.dart';
+import 'package:matewave/board_effects.dart';
 import 'package:matewave/book.dart';
 import 'package:matewave/engine.dart';
 import 'package:matewave/l10n.dart';
@@ -320,9 +322,7 @@ void main() {
     addTearDown(() => langNotifier.value = AppLang.en);
     await shoot(tester, themed(const PuzzlesHubPage()), '15-puzzles-hub-ar');
     final bank = await tester.runAsync(PuzzleBank.load);
-    final sample = bank!.firstWhere(
-      (p) => p.level == 0 && p.type == 'mateIn1',
-    );
+    final sample = bank!.firstWhere((p) => p.level == 0 && p.type == 'mateIn1');
     await shoot(tester, themed(PuzzlePage(pool: [sample])), '16-puzzle-ar');
   });
 
@@ -376,9 +376,71 @@ void main() {
   catalogue('puzzles', (tester) async {
     await shoot(tester, themed(const PuzzlesHubPage()), '13-puzzles-hub');
     final bank = await tester.runAsync(PuzzleBank.load);
-    final sample = bank!.firstWhere(
-      (p) => p.level == 0 && p.type == 'mateIn1',
-    );
+    final sample = bank!.firstWhere((p) => p.level == 0 && p.type == 'mateIn1');
     await shoot(tester, themed(PuzzlePage(pool: [sample])), '14-puzzle');
+  });
+
+  catalogue('king result markers', (tester) async {
+    tester.view.physicalSize = const Size(720, 1560);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    // Scholar's mate final position: the white queen on f7 mates the
+    // black king on e8; White's king sits on e1.
+    final controller = ChessboardController(
+      game: const GameData(
+        fen:
+            'r1bqkb1r/pppp1Qpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNB1K1NR b KQkq - 0 4',
+        lastMove: NormalMove(from: Square.h5, to: Square.f7),
+        playerSide: PlayerSide.none,
+        validMoves: {},
+        sideToMove: Side.black,
+      ),
+    );
+    addTearDown(controller.dispose);
+    const boardSize = 360.0;
+    await tester.pumpWidget(
+      themed(
+        Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: boardSize,
+              height: boardSize,
+              child: Stack(
+                children: [
+                  Chessboard(
+                    controller: controller,
+                    size: boardSize,
+                    orientation: Side.white,
+                  ),
+                  const KingResultMarkers(
+                    boardSize: boardSize,
+                    orientation: Side.white,
+                    whiteKing: Square.e1,
+                    blackKing: Square.e8,
+                    winner: Side.white,
+                    outcome: KingOutcome.checkmate,
+                    winnerLabel: 'Winner',
+                    loserLabel: 'Checkmate',
+                    drawLabel: 'Draw',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    // Big markers: red/green king squares with their pills.
+    await tester.pump(const Duration(milliseconds: 400));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/18-king-markers.png'),
+    );
+    // Shrunk into the corner badges that stay.
+    await tester.pump(const Duration(milliseconds: 1600));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/19-king-badges.png'),
+    );
   });
 }

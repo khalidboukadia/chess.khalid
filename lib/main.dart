@@ -12,6 +12,7 @@ import 'nearby.dart';
 import 'puzzles.dart';
 import 'sound.dart';
 import 'analysis.dart';
+import 'board_effects.dart';
 import 'l10n.dart';
 import 'storage.dart';
 
@@ -23,6 +24,38 @@ const Color _surface2 = Color(0xFF1F2623);
 const Color _accent = Color(0xFF35E07E);
 const Color _onAccent = Color(0xFF0B1610);
 const Color _ink = Colors.white;
+
+/// The chess.com-style king markers overlaid on the board at game
+/// end, keyed by [serial] so each finished game replays the
+/// animation once.
+Widget _kingMarkers({
+  required LocalGame game,
+  required Side? winner,
+  required KingOutcome outcome,
+  required double boardSize,
+  required Side orientation,
+  required int serial,
+}) {
+  return Positioned.fill(
+    child: IgnorePointer(
+      child: KingResultMarkers(
+        key: ValueKey('king-markers-$serial'),
+        boardSize: boardSize,
+        orientation: orientation,
+        whiteKing: game.position.board.kingOf(Side.white)!,
+        blackKing: game.position.board.kingOf(Side.black)!,
+        winner: winner,
+        outcome: outcome,
+        winnerLabel: tr('winner'),
+        loserLabel:
+            outcome == KingOutcome.resignation
+                ? tr('resigned')
+                : tr('checkmate'),
+        drawLabel: game.isStalemate ? tr('stalemate') : tr('draw'),
+      ),
+    ),
+  );
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -510,6 +543,7 @@ class _GamePageState extends State<GamePage> {
 
   @override
   void dispose() {
+    _resultTimer?.cancel();
     _controller.dispose();
     _historyController.dispose();
     super.dispose();
@@ -539,7 +573,37 @@ class _GamePageState extends State<GamePage> {
   }
 
   Map<Square, Annotation> _liveAnnotations = const {};
+  LiveVerdict? _liveVerdict;
   int _liveToken = 0;
+
+  /// Game-result king markers: when the game ends they play on the
+  /// board first, and the result card follows once they have shrunk
+  /// to their corner badges.
+  bool _resultReady = false;
+  bool _resultArmed = false;
+  int _resultSerial = 0;
+  Timer? _resultTimer;
+
+  void _armResultEffect() {
+    if (_resultArmed) {
+      return;
+    }
+    _resultArmed = true;
+    _resultSerial++;
+    _resultReady = false;
+    _resultTimer?.cancel();
+    _resultTimer = Timer(const Duration(milliseconds: 1750), () {
+      if (mounted) {
+        setState(() => _resultReady = true);
+      }
+    });
+  }
+
+  void _disarmResultEffect() {
+    _resultArmed = false;
+    _resultReady = false;
+    _resultTimer?.cancel();
+  }
 
   /// Live analysis: a moment after a move, the engine grades it and
   /// the badge (!!, ?, ...) appears on its landing square. Runs in an
@@ -555,7 +619,10 @@ class _GamePageState extends State<GamePage> {
               _game.sans.length != sansCount) {
             return;
           }
-          setState(() => _liveAnnotations = liveAnnotation(verdict));
+          setState(() {
+            _liveAnnotations = liveAnnotation(verdict);
+            _liveVerdict = verdict;
+          });
         })
         .catchError((Object _) {});
   }
@@ -563,6 +630,7 @@ class _GamePageState extends State<GamePage> {
   void _clearLive() {
     _liveToken++;
     _liveAnnotations = const {};
+    _liveVerdict = null;
   }
 
   void _onMove(Move move, {bool? viaDragAndDrop}) {
@@ -572,6 +640,7 @@ class _GamePageState extends State<GamePage> {
       setState(_syncBoard);
       _classifyLastMove(fenBefore, move.uci, _game.position.fen);
       if (_game.isGameOver) {
+        _armResultEffect();
         BoardSound.play(
           BoardSound.endSound(winner: _game.winner, perspective: null),
         );
@@ -609,6 +678,7 @@ class _GamePageState extends State<GamePage> {
     }
     _game.undo();
     _clearLive();
+    _disarmResultEffect();
     setState(_syncBoard);
   }
 
@@ -616,6 +686,7 @@ class _GamePageState extends State<GamePage> {
     _game.restart();
     _resultDismissed = false;
     _clearLive();
+    _disarmResultEffect();
     setState(_syncBoard);
   }
 
@@ -625,10 +696,14 @@ class _GamePageState extends State<GamePage> {
 
   @override
   Widget build(BuildContext context) {
-    const settings = ChessboardSettings(
+    final settings = ChessboardSettings(
       // Lichess' own look: brown board, cburnett pieces (the package defaults),
       // pieces of the far player turned to face them, no premoves or drawing
-      // in a face-to-face game.
+      // in a face-to-face game. The last-move squares take the graded
+      // move's class colour once its verdict lands.
+      colorScheme: qualityTintScheme(
+        _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
+      ),
       pieceOrientationBehavior: PieceOrientationBehavior.opponentUpsideDown,
       enablePremoves: false,
       drawShape: DrawShapeOptions(enable: false),
@@ -659,13 +734,34 @@ class _GamePageState extends State<GamePage> {
                     _header(context),
                     const Spacer(),
                     _playerBar(topSide, rotated: true),
-                    Chessboard(
-                      controller: _controller,
-                      size: boardSize,
-                      settings: settings,
-                      orientation: orientation,
-                      onMove: _onMove,
-                      annotations: _liveAnnotations,
+                    SizedBox(
+                      width: boardSize,
+                      height: boardSize,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Chessboard(
+                            controller: _controller,
+                            size: boardSize,
+                            settings: settings,
+                            orientation: orientation,
+                            onMove: _onMove,
+                            annotations: _liveAnnotations,
+                          ),
+                          if (_game.isGameOver)
+                            _kingMarkers(
+                              game: _game,
+                              winner: _game.winner,
+                              outcome:
+                                  _game.isCheckmate
+                                      ? KingOutcome.checkmate
+                                      : KingOutcome.draw,
+                              boardSize: boardSize,
+                              orientation: orientation,
+                              serial: _resultSerial,
+                            ),
+                        ],
+                      ),
                     ),
                     _playerBar(orientation, rotated: false),
                     _historyStrip(),
@@ -674,7 +770,7 @@ class _GamePageState extends State<GamePage> {
                 );
               },
             ),
-            if (_game.isGameOver && !_resultDismissed)
+            if (_game.isGameOver && _resultReady && !_resultDismissed)
               ResultOverlay(
                 winner: _game.winner,
                 reason:
@@ -1595,6 +1691,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   @override
   void dispose() {
+    _resultTimer?.cancel();
     _sub?.cancel();
     _controller.dispose();
     _historyController.dispose();
@@ -1626,7 +1723,37 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   }
 
   Map<Square, Annotation> _liveAnnotations = const {};
+  LiveVerdict? _liveVerdict;
   int _liveToken = 0;
+
+  /// Game-result king markers: when the game ends they play on the
+  /// board first, and the result card follows once they have shrunk
+  /// to their corner badges.
+  bool _resultReady = false;
+  bool _resultArmed = false;
+  int _resultSerial = 0;
+  Timer? _resultTimer;
+
+  void _armResultEffect() {
+    if (_resultArmed) {
+      return;
+    }
+    _resultArmed = true;
+    _resultSerial++;
+    _resultReady = false;
+    _resultTimer?.cancel();
+    _resultTimer = Timer(const Duration(milliseconds: 1750), () {
+      if (mounted) {
+        setState(() => _resultReady = true);
+      }
+    });
+  }
+
+  void _disarmResultEffect() {
+    _resultArmed = false;
+    _resultReady = false;
+    _resultTimer?.cancel();
+  }
 
   /// Live analysis: a moment after a move, the engine grades it and
   /// the badge (!!, ?, ...) appears on its landing square. Runs in an
@@ -1642,7 +1769,10 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               _game.sans.length != sansCount) {
             return;
           }
-          setState(() => _liveAnnotations = liveAnnotation(verdict));
+          setState(() {
+            _liveAnnotations = liveAnnotation(verdict);
+            _liveVerdict = verdict;
+          });
         })
         .catchError((Object _) {});
   }
@@ -1650,6 +1780,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   void _clearLive() {
     _liveToken++;
     _liveAnnotations = const {};
+    _liveVerdict = null;
   }
 
   void _playSound() {
@@ -1675,6 +1806,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       setState(_syncBoard);
       _playSound();
       _classifyLastMove(fenBefore, move.uci, _game.position.fen);
+      if (_isOver) {
+        _armResultEffect();
+      }
       _bridge.send(MovesMessage(_game.movesUci));
     }
   }
@@ -1696,14 +1830,19 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                 _syncBoard();
               });
               _playSound();
+              if (_isOver) {
+                _armResultEffect();
+              }
             }
           case ResignMessage():
             setState(() => _resignedBy = _peerSide);
+            _armResultEffect();
             BoardSound.play(
               BoardSound.endSound(winner: _winner, perspective: _mySide),
             );
           case RestartMessage():
             _clearLive();
+            _disarmResultEffect();
             setState(() {
               _game = LocalGame();
               _resignedBy = null;
@@ -1777,12 +1916,14 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     }
     _bridge.send(const ResignMessage());
     setState(() => _resignedBy = _mySide);
+    _armResultEffect();
     BoardSound.play(BoardSound.endSound(winner: _winner, perspective: _mySide));
   }
 
   void _rematch() {
     _bridge.send(const RestartMessage());
     _clearLive();
+    _disarmResultEffect();
     setState(() {
       _game = LocalGame();
       _resignedBy = null;
@@ -1801,9 +1942,12 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   @override
   Widget build(BuildContext context) {
-    const settings = ChessboardSettings(
+    final settings = ChessboardSettings(
       // Separate phones: every piece faces the player holding the phone,
       // and your own colour is always at the bottom of your screen.
+      colorScheme: qualityTintScheme(
+        _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
+      ),
       enablePremoves: false,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -1824,13 +1968,36 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                     _header(),
                     const Spacer(),
                     _bar(_peerSide, you: false),
-                    Chessboard(
-                      controller: _controller,
-                      size: boardSize,
-                      settings: settings,
-                      orientation: _mySide,
-                      onMove: _onMove,
-                      annotations: _liveAnnotations,
+                    SizedBox(
+                      width: boardSize,
+                      height: boardSize,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Chessboard(
+                            controller: _controller,
+                            size: boardSize,
+                            settings: settings,
+                            orientation: _mySide,
+                            onMove: _onMove,
+                            annotations: _liveAnnotations,
+                          ),
+                          if (_isOver)
+                            _kingMarkers(
+                              game: _game,
+                              winner: _winner,
+                              outcome:
+                                  _resignedBy != null
+                                      ? KingOutcome.resignation
+                                      : (_game.isCheckmate
+                                          ? KingOutcome.checkmate
+                                          : KingOutcome.draw),
+                              boardSize: boardSize,
+                              orientation: _mySide,
+                              serial: _resultSerial,
+                            ),
+                        ],
+                      ),
                     ),
                     _bar(_mySide, you: true),
                     _historyStrip(),
@@ -1875,7 +2042,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   ),
                 ),
               ),
-            if (_isOver && !_resultDismissed)
+            if (_isOver && _resultReady && !_resultDismissed)
               Container(
                 color: _background.withValues(alpha: 0.86),
                 alignment: Alignment.center,
@@ -2252,6 +2419,7 @@ class _AiGamePageState extends State<AiGamePage> {
 
   @override
   void dispose() {
+    _resultTimer?.cancel();
     _controller.dispose();
     _historyController.dispose();
     super.dispose();
@@ -2282,7 +2450,37 @@ class _AiGamePageState extends State<AiGamePage> {
   }
 
   Map<Square, Annotation> _liveAnnotations = const {};
+  LiveVerdict? _liveVerdict;
   int _liveToken = 0;
+
+  /// Game-result king markers: when the game ends they play on the
+  /// board first, and the result card follows once they have shrunk
+  /// to their corner badges.
+  bool _resultReady = false;
+  bool _resultArmed = false;
+  int _resultSerial = 0;
+  Timer? _resultTimer;
+
+  void _armResultEffect() {
+    if (_resultArmed) {
+      return;
+    }
+    _resultArmed = true;
+    _resultSerial++;
+    _resultReady = false;
+    _resultTimer?.cancel();
+    _resultTimer = Timer(const Duration(milliseconds: 1750), () {
+      if (mounted) {
+        setState(() => _resultReady = true);
+      }
+    });
+  }
+
+  void _disarmResultEffect() {
+    _resultArmed = false;
+    _resultReady = false;
+    _resultTimer?.cancel();
+  }
 
   /// Live analysis: a moment after a move, the engine grades it and
   /// the badge (!!, ?, ...) appears on its landing square. Runs in an
@@ -2298,7 +2496,10 @@ class _AiGamePageState extends State<AiGamePage> {
               _game.sans.length != sansCount) {
             return;
           }
-          setState(() => _liveAnnotations = liveAnnotation(verdict));
+          setState(() {
+            _liveAnnotations = liveAnnotation(verdict);
+            _liveVerdict = verdict;
+          });
         })
         .catchError((Object _) {});
   }
@@ -2306,6 +2507,7 @@ class _AiGamePageState extends State<AiGamePage> {
   void _clearLive() {
     _liveToken++;
     _liveAnnotations = const {};
+    _liveVerdict = null;
   }
 
   void _playSound() {
@@ -2333,6 +2535,8 @@ class _AiGamePageState extends State<AiGamePage> {
       _classifyLastMove(fenBefore, move.uci, _game.position.fen);
       if (!_game.isGameOver) {
         _engineTurn();
+      } else {
+        _armResultEffect();
       }
     }
   }
@@ -2387,6 +2591,9 @@ class _AiGamePageState extends State<AiGamePage> {
     if (_game.play(move)) {
       _playSound();
       _classifyLastMove(fenBefore, move.uci, _game.position.fen);
+      if (_game.isGameOver) {
+        _armResultEffect();
+      }
     }
     setState(() {
       _thinking = false;
@@ -2407,6 +2614,7 @@ class _AiGamePageState extends State<AiGamePage> {
     _resigned = false;
     _resultDismissed = false;
     _clearLive();
+    _disarmResultEffect();
     setState(_syncBoard);
     if (_game.turn == _engineSide && !_game.isGameOver) {
       _engineTurn();
@@ -2418,6 +2626,7 @@ class _AiGamePageState extends State<AiGamePage> {
     _resigned = false;
     _resultDismissed = false;
     _clearLive();
+    _disarmResultEffect();
     setState(_syncBoard);
     if (_game.turn == _engineSide) {
       _engineTurn();
@@ -2468,6 +2677,7 @@ class _AiGamePageState extends State<AiGamePage> {
       return;
     }
     setState(() => _resigned = true);
+    _armResultEffect();
     BoardSound.play(
       BoardSound.endSound(winner: _engineSide, perspective: _human),
     );
@@ -2475,7 +2685,10 @@ class _AiGamePageState extends State<AiGamePage> {
 
   @override
   Widget build(BuildContext context) {
-    const settings = ChessboardSettings(
+    final settings = ChessboardSettings(
+      colorScheme: qualityTintScheme(
+        _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
+      ),
       enablePremoves: false,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -2496,13 +2709,36 @@ class _AiGamePageState extends State<AiGamePage> {
                     _header(),
                     const Spacer(),
                     _bar(_engineSide, isEngine: true),
-                    Chessboard(
-                      controller: _controller,
-                      size: boardSize,
-                      settings: settings,
-                      orientation: _human,
-                      onMove: _onMove,
-                      annotations: _liveAnnotations,
+                    SizedBox(
+                      width: boardSize,
+                      height: boardSize,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Chessboard(
+                            controller: _controller,
+                            size: boardSize,
+                            settings: settings,
+                            orientation: _human,
+                            onMove: _onMove,
+                            annotations: _liveAnnotations,
+                          ),
+                          if (_isOver)
+                            _kingMarkers(
+                              game: _game,
+                              winner: _winner,
+                              outcome:
+                                  _resigned
+                                      ? KingOutcome.resignation
+                                      : (_game.isCheckmate
+                                          ? KingOutcome.checkmate
+                                          : KingOutcome.draw),
+                              boardSize: boardSize,
+                              orientation: _human,
+                              serial: _resultSerial,
+                            ),
+                        ],
+                      ),
                     ),
                     _bar(_human, isEngine: false),
                     _historyStrip(),
@@ -2511,7 +2747,7 @@ class _AiGamePageState extends State<AiGamePage> {
                 );
               },
             ),
-            if (_isOver && !_resultDismissed)
+            if (_isOver && _resultReady && !_resultDismissed)
               Container(
                 color: _background.withValues(alpha: 0.86),
                 alignment: Alignment.center,
