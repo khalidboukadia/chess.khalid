@@ -65,12 +65,12 @@ jobs:
         id: apkbuild
         run: flutter build apk --release --target-platform android-arm,android-arm64 2>&1 | tee /tmp/build.log
 
-      # Temporary diagnostic: publish the Gradle log on a side branch
-      # so a failed APK build can be read without the web UI.
+      # Temporary diagnostic: publish the build/publish logs on a
+      # side branch so a failed run can be read without the web UI.
       - name: Save build log on failure
-        if: failure() && steps.apkbuild.outcome == 'failure'
+        if: failure()
         run: |
-          cp /tmp/build.log build.log
+          cat /tmp/build.log /tmp/publish.log > build.log 2>/dev/null || cp /tmp/build.log build.log
           git config user.email "ci@matewave.local"
           git config user.name "CI"
           git switch --orphan ci-build-log
@@ -79,12 +79,16 @@ jobs:
           git push -f origin ci-build-log
 
       - name: Publish release
+        id: publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -o pipefail
+          {
           cp build/app/outputs/flutter-apk/app-release.apk Matewave.apk
           gh release delete phone-build --cleanup-tag --yes || true
           gh release create phone-build Matewave.apk \
             --target "$GITHUB_SHA" --prerelease \
             --title "Phone build" \
             --notes "Installable APK from commit ${GITHUB_SHA::7}"
+          } 2>&1 | tee /tmp/publish.log
