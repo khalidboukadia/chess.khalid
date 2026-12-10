@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'engine.dart';
+import 'stockfish.dart';
 import 'game.dart';
 import 'l10n.dart';
 
@@ -370,12 +371,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
         return;
       }
       final fen = _positions[i].fen;
-      (String, int) result;
-      try {
-        result = await compute(analyzeFen, fen);
-      } catch (_) {
-        result = analyzeFen(fen);
-      }
+      final result = await evalExpertFen(fen);
       evals.add(PositionEval(result.$1, result.$2));
       if (mounted) {
         setState(() => _done = i + 1);
@@ -449,12 +445,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
       line.add(bestUci);
       position = position.play(NormalMove.fromUci(bestUci));
       if (step < 2) {
-        (String, int) result;
-        try {
-          result = await compute(analyzeFen, position.fen);
-        } catch (_) {
-          result = analyzeFen(position.fen);
-        }
+        final result = await evalExpertFen(position.fen);
         bestUci = result.$1;
       }
     }
@@ -960,6 +951,35 @@ class LiveVerdict {
   final Square dest;
 }
 
+/// Expert evaluation of one position: Stockfish (800ms) when the
+/// native engine is available, the Dart engine at expert depth
+/// otherwise. Same (bestMoveUci, scoreCp) shape as [analyzeFen].
+Future<(String, int)> evalExpertFen(String fen) async {
+  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 800);
+  if (sf != null) {
+    return sf;
+  }
+  try {
+    return await compute(analyzeFen, fen);
+  } catch (_) {
+    return analyzeFen(fen);
+  }
+}
+
+/// Live evaluation of one position: Stockfish (250ms) when
+/// available, the Dart engine at live depth otherwise.
+Future<(String, int)> evalLiveFen(String fen) async {
+  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 250);
+  if (sf != null) {
+    return sf;
+  }
+  try {
+    return await compute(analyzeFenLive, fen);
+  } catch (_) {
+    return analyzeFenLive(fen);
+  }
+}
+
 /// Classifies the move that took the game from [fenBefore] to
 /// [fenAfter], at live strength ([analyzeFenLive]). Runs in an isolate
 /// so the board never waits for it; the verdict simply arrives a
@@ -969,15 +989,8 @@ Future<LiveVerdict> classifyPlayedMove({
   required String uci,
   required String fenAfter,
 }) async {
-  (String, int) before;
-  (String, int) after;
-  try {
-    before = await compute(analyzeFenLive, fenBefore);
-    after = await compute(analyzeFenLive, fenAfter);
-  } catch (_) {
-    before = analyzeFenLive(fenBefore);
-    after = analyzeFenLive(fenAfter);
-  }
+  final before = await evalLiveFen(fenBefore);
+  final after = await evalLiveFen(fenAfter);
   final position = Chess.fromSetup(Setup.parseFen(fenBefore));
   final move = NormalMove.fromUci(uci);
   return LiveVerdict(

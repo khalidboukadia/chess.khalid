@@ -1,0 +1,184 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+
+/// Parses the score out of a Stockfish `info ... score ...` line into
+/// centipawns from the side-to-move's point of view. Mate scores map
+/// onto the app's convention (mate in 1 = 99999, being mated =
+/// -100000). Returns null when the line carries no score.
+int? parseInfoScore(String line) {
+  final parts = line.split(' ');
+  final at = parts.indexOf('score');
+  if (at < 0 || at + 2 >= parts.length) {
+    return null;
+  }
+  final value = int.tryParse(parts[at + 2]);
+  if (value == null) {
+    return null;
+  }
+  if (parts[at + 1] == 'cp') {
+    return value;
+  }
+  if (parts[at + 1] == 'mate') {
+    if (value > 0) {
+      return 100000 - value;
+    }
+    if (value < 0) {
+      return -100000 - value;
+    }
+    return -100000; // the side to move is checkmated
+  }
+  return null;
+}
+
+/// Stockfish 13 running as a native process bundled with the app
+/// (jniLibs, both ARM ABIs, NNUE embedded). All communication is UCI
+/// over stdin/stdout; the search runs in the engine's own process, so
+/// the UI never waits for it. When the engine cannot start (tests,
+/// unsupported device), [evaluate] returns null and callers fall back
+/// to the built-in Dart engine.
+class StockfishEngine {
+  static const MethodChannel _channel = MethodChannel('matewave/engine');
+
+  /// Test hook: a path to a desktop Stockfish binary for the UCI
+  /// client tests. Never set in the app.
+  static String? debugPathOverride;
+
+  static Process? _process;
+  static Future<bool>? _starting;
+  static bool _started = false;
+  static final StreamController<String> _lines =
+      StreamController<String>.broadcast();
+  static Future<void> _tail = Future<void>.value();
+  static final Map<String, (String, int)> _cache = {};
+
+  static Future<bool> ensureStarted() {
+    if (_started) {
+      return Future<bool>.value(true);
+    }
+    return _starting ??= _start();
+  }
+
+  static Future<bool> _start() async {
+    try {
+      String? path = debugPathOverride;
+      path ??= await _channel.invokeMethod<String>('enginePath');
+      if (path == null || path.isEmpty) {
+        return false;
+      }
+      final dir = path.substring(0, path.lastIndexOf('/'));
+      final process = await Process.start(
+        path,
+        const <String>[],
+        environment: {'LD_LIBRARY_PATH': dir},
+      );
+      _process = process;
+      process.stdout
+          .transform(utf8.decoder)
+          .transform(const LineSplitter())
+          .listen(_lines.add);
+      process.stderr.drain<void>();
+      process.stdin.writeln('uci');
+      await process.stdin.flush();
+      await _lines.stream
+          .firstWhere((line) => line.contains('uciok'))
+          .timeout(const Duration(seconds: 6));
+      process.stdin.writeln('setoption name Threads value 2');
+      process.stdin.writeln('setoption name Hash value 64');
+      process.stdin.writeln('isready');
+      await process.stdin.flush();
+      await _lines.stream
+          .firstWhere((line) => line.contains('readyok'))
+          .timeout(const Duration(seconds: 6));
+      _started = true;
+      return true;
+    } catch (_) {
+      _process = null;
+      _starting = null;
+      return false;
+    }
+  }
+
+  /// Evaluates [fen] for [moveTimeMs] milliseconds and returns
+  /// (bestMoveUci, scoreCp for the side to move), or null when the
+  /// engine is unavailable or the position is terminal. Searches are
+  /// serialized: the game never blocks, verdicts simply arrive.
+  static Future<(String, int)?> evaluate(
+    String fen, {
+    required int moveTimeMs,
+  }) async {
+    final key = '$fen|$moveTimeMs';
+    final hit = _cache[key];
+    if (hit != null) {
+      return hit;
+    }
+    if (!await ensureStarted()) {
+      return null;
+    }
+    final completer = Completer<(String, int)?>();
+    _tail = _tail.then((_) async {
+      try {
+        completer.complete(await _runSearch(fen, moveTimeMs));
+      } catch (_) {
+        if (!completer.isCompleted) {
+          completer.complete(null);
+        }
+      }
+    });
+    final result = await completer.future;
+    if (result != null) {
+      _cache[key] = result;
+      if (_cache.length > 16) {
+        _cache.remove(_cache.keys.first);
+      }
+    }
+    return result;
+  }
+
+  static Future<(String, int)?> _runSearch(String fen, int moveTimeMs) async {
+    final process = _process;
+    if (process == null) {
+      return null;
+    }
+    var lastScore = 0;
+    var sawScore = false;
+    var best = '';
+    final done = Completer<void>();
+    final sub = _lines.stream.listen((line) {
+      if (line.startsWith('info') && line.contains(' score ')) {
+        final score = parseInfoScore(line);
+        if (score != null) {
+          lastScore = score;
+          sawScore = true;
+        }
+      } else if (line.startsWith('bestmove')) {
+        final parts = line.split(' ');
+        if (parts.length >= 2) {
+          best = parts[1];
+        }
+        if (!done.isCompleted) {
+          done.complete();
+        }
+      }
+    });
+    process.stdin.writeln('position fen $fen');
+    process.stdin.writeln('go movetime $moveTimeMs');
+    await process.stdin.flush();
+    try {
+      await done.future.timeout(
+        Duration(milliseconds: moveTimeMs + 5000),
+        onTimeout: () {
+          process.stdin.writeln('stop');
+        },
+      );
+    } finally {
+      await sub.cancel();
+    }
+    if (best.isEmpty || best == '(none)' || !sawScore) {
+      return null;
+    }
+    return (best, lastScore);
+  }
+}

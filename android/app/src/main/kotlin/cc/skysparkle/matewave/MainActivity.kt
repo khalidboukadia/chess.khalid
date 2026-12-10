@@ -215,6 +215,19 @@ class MainActivity : FlutterActivity() {
                 }
             }
 
+        // Stockfish engine location for the "matewave/engine" channel:
+        // the bundled binary rides as a native library so Android
+        // extracts it to a path the app may execute.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "matewave/engine")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "enginePath") {
+                    val lib = java.io.File(applicationInfo.nativeLibraryDir, "libstockfish.so")
+                    result.success(lib.absolutePath)
+                } else {
+                    result.notImplemented()
+                }
+            }
+
         // Two-phone play for the "matewave/nearby" channel.
         val client = Nearby.getConnectionsClient(this)
         connectionsClient = client

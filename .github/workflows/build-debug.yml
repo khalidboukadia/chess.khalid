@@ -20,6 +20,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Build Stockfish 13 for Android (arm64 + armv7)
+        run: |
+          set -e
+          NDK=$(ls -d /usr/local/lib/android/sdk/ndk/*/ | sort -V | tail -1)
+          TC="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          echo "Using NDK: $NDK"
+          cd /tmp
+          curl -sL -o sf.tar.gz https://github.com/official-stockfish/Stockfish/archive/refs/tags/sf_13.tar.gz
+          tar xzf sf.tar.gz
+          cd Stockfish-sf_13/src
+          curl -sL -o nn-62ef826d1a6d.nnue https://tests.stockfishchess.org/api/nn/nn-62ef826d1a6d.nnue
+          mkdir -p "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a"
+          make -j"$(nproc)" build ARCH=armv8 COMP=clang CXX="$TC/aarch64-linux-android21-clang++"
+          "$TC/llvm-strip" stockfish
+          cp stockfish "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a/libstockfish.so"
+          make clean
+          make -j"$(nproc)" build ARCH=armv7 COMP=clang CXX="$TC/armv7a-linux-androideabi21-clang++"
+          "$TC/llvm-strip" stockfish
+          cp stockfish "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a/libstockfish.so"
+          ls -la "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/arm64-v8a" "$GITHUB_WORKSPACE/android/app/src/main/jniLibs/armeabi-v7a"
+
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: '3.50.2'
