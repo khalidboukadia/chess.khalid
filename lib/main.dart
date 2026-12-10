@@ -14,6 +14,7 @@ import 'sound.dart';
 import 'stockfish.dart';
 import 'analysis.dart';
 import 'board_effects.dart';
+import 'board_entry.dart';
 import 'l10n.dart';
 import 'storage.dart';
 
@@ -582,6 +583,7 @@ class _GamePageState extends State<GamePage> {
   Map<Square, Annotation> _liveAnnotations = const {};
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
+  bool _entryDone = false;
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -729,6 +731,7 @@ class _GamePageState extends State<GamePage> {
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
       pieceOrientationBehavior: PieceOrientationBehavior.opponentUpsideDown,
+      blindfoldMode: !_entryDone,
       enablePremoves: false,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -798,6 +801,16 @@ class _GamePageState extends State<GamePage> {
                               boardSize: boardSize,
                               orientation: orientation,
                               serial: _resultSerial,
+                            ),
+                          if (!_entryDone)
+                            Positioned.fill(
+                              child: PieceEntryOverlay(
+                                boardSize: boardSize,
+                                orientation: orientation,
+                                fen: _game.position.fen,
+                                rotateTopPieces: true,
+                                onDone: () => setState(() => _entryDone = true),
+                              ),
                             ),
                         ],
                       ),
@@ -1744,6 +1757,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   Map<Square, Annotation> _liveAnnotations = const {};
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
+  bool _entryDone = false;
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -2003,6 +2017,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
+      blindfoldMode: !_entryDone,
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -2065,6 +2080,16 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                               boardSize: boardSize,
                               orientation: _mySide,
                               serial: _resultSerial,
+                            ),
+                          if (!_entryDone)
+                            Positioned.fill(
+                              child: PieceEntryOverlay(
+                                boardSize: boardSize,
+                                orientation: _mySide,
+                                fen: _game.position.fen,
+                                rotateTopPieces: false,
+                                onDone: () => setState(() => _entryDone = true),
+                              ),
                             ),
                         ],
                       ),
@@ -2485,9 +2510,8 @@ class _AiGamePageState extends State<AiGamePage> {
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
     StockfishEngine.ensureStarted();
-    if (_game.turn == _engineSide) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _engineTurn());
-    }
+    // The engine's first move (human playing Black) waits for the
+    // piece entry animation; its onDone starts the engine turn.
   }
 
   @override
@@ -2528,6 +2552,7 @@ class _AiGamePageState extends State<AiGamePage> {
   Map<Square, Annotation> _liveAnnotations = const {};
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
+  bool _entryDone = false;
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -2798,6 +2823,7 @@ class _AiGamePageState extends State<AiGamePage> {
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
+      blindfoldMode: !_entryDone,
       // Premoves the chess.com way, while the engine thinks.
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
@@ -2861,6 +2887,22 @@ class _AiGamePageState extends State<AiGamePage> {
                               boardSize: boardSize,
                               orientation: _human,
                               serial: _resultSerial,
+                            ),
+                          if (!_entryDone)
+                            Positioned.fill(
+                              child: PieceEntryOverlay(
+                                boardSize: boardSize,
+                                orientation: _human,
+                                fen: _game.position.fen,
+                                rotateTopPieces: false,
+                                onDone: () {
+                                  setState(() => _entryDone = true);
+                                  if (_game.turn == _engineSide &&
+                                      !_game.isGameOver) {
+                                    _engineTurn();
+                                  }
+                                },
+                              ),
                             ),
                         ],
                       ),
