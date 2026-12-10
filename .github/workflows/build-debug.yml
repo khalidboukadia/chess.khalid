@@ -62,7 +62,21 @@ jobs:
         run: flutter test
 
       - name: Build release APK (ARM only)
-        run: flutter build apk --release --target-platform android-arm,android-arm64
+        id: apkbuild
+        run: flutter build apk --release --target-platform android-arm,android-arm64 2>&1 | tee /tmp/build.log
+
+      # Temporary diagnostic: publish the Gradle log on a side branch
+      # so a failed APK build can be read without the web UI.
+      - name: Save build log on failure
+        if: failure() && steps.apkbuild.outcome == 'failure'
+        run: |
+          cp /tmp/build.log build.log
+          git config user.email "ci@matewave.local"
+          git config user.name "CI"
+          git switch --orphan ci-build-log
+          git add build.log
+          git commit -m "APK build log"
+          git push -f origin ci-build-log
 
       - name: Publish release
         env:
