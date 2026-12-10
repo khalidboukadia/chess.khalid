@@ -29,6 +29,15 @@ android {
         versionName = flutter.versionName
     }
 
+    // AGP 9 forbids android:extractNativeLibs in the manifest; this
+    // is its replacement. It keeps the bundled Stockfish binary
+    // extracted on install so the app can execute it.
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+        }
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.
