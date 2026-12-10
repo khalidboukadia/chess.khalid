@@ -23,7 +23,7 @@
         android:usesPermissionFlags="neverForLocation"
         tools:targetApi="t" />
     <application
-        android:label="Matewave"
+        android:label="chess.khalid"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
 >

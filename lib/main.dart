@@ -156,7 +156,7 @@ class MatewaveApp extends StatelessWidget {
           // alone, and the switcher lives on the home page anyway.
           (context, lang, _) => MaterialApp(
             key: ValueKey(lang),
-            title: 'Matewave — Local Chess',
+            title: 'chess.khalid',
             debugShowCheckedModeBanner: false,
             theme: themeForLang(lang),
             builder:
@@ -241,7 +241,7 @@ class _HomePageState extends State<HomePage> {
                           ),
                           const SizedBox(height: 16),
                           const Text(
-                            'matewave',
+                            'chess.khalid',
                             style: TextStyle(
                               color: _ink,
                               fontSize: 22,
