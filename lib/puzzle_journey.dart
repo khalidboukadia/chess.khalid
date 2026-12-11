@@ -486,7 +486,10 @@ class _JourneyPainter extends CustomPainter {
     if (image == null) {
       return;
     }
-    const width = 64.0;
+    // The white square on the current cube must stay visible
+    // around the pawn base, as in the reference, so that cube is
+    // drawn larger than the numbered ones.
+    final width = index == current ? 84.0 : 64.0;
     final height = width * image.height / image.width;
     // Shadow, then the cube with its top panel centred on the node.
     canvas.drawOval(
@@ -534,7 +537,7 @@ class _JourneyPainter extends CustomPainter {
     if (pawn == null) {
       return;
     }
-    const height = 74.0;
+    const height = 64.0;
     final width = height * pawn.width / pawn.height;
     canvas.drawImageRect(
       pawn,
