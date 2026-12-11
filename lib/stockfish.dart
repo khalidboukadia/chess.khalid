@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/services.dart';
 
@@ -147,6 +148,7 @@ class StockfishEngine {
     String fen, {
     required int skill,
     required int moveTimeMs,
+    int varietyCp = 60,
   }) async {
     if (!await ensureStarted()) {
       return null;
@@ -156,11 +158,13 @@ class StockfishEngine {
       try {
         final process = _process!;
         process.stdin.writeln('setoption name Skill Level value $skill');
+        process.stdin.writeln('setoption name MultiPV value 5');
         await process.stdin.flush();
-        final result = await _runSearch(fen, moveTimeMs);
+        final candidates = await _runMultiSearch(fen, moveTimeMs);
+        process.stdin.writeln('setoption name MultiPV value 1');
         process.stdin.writeln('setoption name Skill Level value 20');
         await process.stdin.flush();
-        completer.complete(result?.$1);
+        completer.complete(_pickVaried(candidates, varietyCp));
       } catch (_) {
         if (!completer.isCompleted) {
           completer.complete(null);
@@ -168,6 +172,75 @@ class StockfishEngine {
       }
     });
     return completer.future;
+  }
+
+  /// Picks among the engine's candidate moves with a weighted
+  /// random choice, so the same opening does not always get the
+  /// same reply. Moves within [varietyCp] of the best can be
+  /// picked, better moves much more often.
+  static String? _pickVaried(List<(String, int)> candidates, int varietyCp) {
+    if (candidates.isEmpty) {
+      return null;
+    }
+    final best = candidates.first.$2;
+    final pool = candidates.where((c) => best - c.$2 <= varietyCp).toList();
+    if (pool.length == 1) {
+      return pool.first.$1;
+    }
+    final weights = pool.map((c) => math.exp(-(best - c.$2) / 40)).toList();
+    var roll =
+        math.Random().nextDouble() * weights.fold<double>(0, (a, b) => a + b);
+    for (var i = 0; i < pool.length; i++) {
+      roll -= weights[i];
+      if (roll <= 0) {
+        return pool[i].$1;
+      }
+    }
+    return pool.last.$1;
+  }
+
+  static Future<List<(String, int)>> _runMultiSearch(
+    String fen,
+    int moveTimeMs,
+  ) async {
+    final process = _process;
+    if (process == null) {
+      return const [];
+    }
+    final byPv = <int, (String, int)>{};
+    final done = Completer<void>();
+    final sub = _lines.stream.listen((line) {
+      if (line.startsWith('info') && line.contains(' multipv ')) {
+        final parts = line.split(' ');
+        final pvAt = parts.indexOf('multipv');
+        final score = parseInfoScore(line);
+        final pvMoveAt = parts.indexOf('pv');
+        if (pvAt >= 0 &&
+            score != null &&
+            pvMoveAt >= 0 &&
+            pvMoveAt + 1 < parts.length) {
+          final index = int.tryParse(parts[pvAt + 1]) ?? 1;
+          byPv[index] = (parts[pvMoveAt + 1], score);
+        }
+      } else if (line.startsWith('bestmove') && !done.isCompleted) {
+        done.complete();
+      }
+    });
+    process.stdin.writeln('position fen $fen');
+    process.stdin.writeln('go movetime $moveTimeMs');
+    await process.stdin.flush();
+    try {
+      await done.future.timeout(
+        Duration(milliseconds: moveTimeMs + 5000),
+        onTimeout: () {
+          process.stdin.writeln('stop');
+        },
+      );
+    } finally {
+      await sub.cancel();
+    }
+    final keys = byPv.keys.toList()..sort();
+    return [for (final k in keys) byPv[k]!];
   }
 
   static Future<(String, int)?> _runSearch(String fen, int moveTimeMs) async {

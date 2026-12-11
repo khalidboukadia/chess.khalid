@@ -2778,15 +2778,16 @@ class _AiGamePageState extends State<AiGamePage> {
     String? uci;
     // Real Stockfish plays, capped by skill per level; the Dart
     // engine is only a fallback if Stockfish cannot start.
-    final (skill, searchMs) = switch (widget.level) {
-      AiLevel.easy => (2, 120),
-      AiLevel.medium => (8, 300),
-      AiLevel.hard => (20, 800),
+    final (skill, searchMs, varietyCp) = switch (widget.level) {
+      AiLevel.easy => (2, 120, 140),
+      AiLevel.medium => (8, 300, 70),
+      AiLevel.hard => (20, 800, 30),
     };
     uci = await StockfishEngine.playMove(
       _game.position.fen,
       skill: skill,
       moveTimeMs: searchMs,
+      varietyCp: varietyCp,
     );
     if (uci == null) {
       try {
