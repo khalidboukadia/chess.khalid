@@ -67,6 +67,21 @@ Map<Square, HighlightDetails> qualityTintHighlights({
     square: HighlightDetails(solidColor: rookTintColor.withValues(alpha: 0.55)),
 };
 
+/// The opponent's last move in two-phone play, in a purple no
+/// other highlight uses, so a player who looked away can see at
+/// a glance what the friend just played (owner, 2026-12-11).
+const Color opponentMoveColor = Color(0xFF8E44AD);
+
+Map<Square, HighlightDetails> opponentMoveHighlights(
+  Set<Square> kingSquares,
+  Set<Square> rookSquares,
+) => {
+  for (final square in {...kingSquares, ...rookSquares})
+    square: HighlightDetails(
+      solidColor: opponentMoveColor.withValues(alpha: 0.55),
+    ),
+};
+
 /// Where a played move's quality badge and square tint belong.
 ///
 /// Normally the badge sits on the landing square and the tint covers

@@ -1955,6 +1955,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         switch (message) {
           case MovesMessage(:final movesUci):
             if (!_sameMoves(movesUci, _game.movesUci)) {
+              _clearLive();
               setState(() {
                 _game = LocalGame.fromMoves(movesUci);
                 _resultDismissed = false;
@@ -2098,6 +2099,33 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     }
   }
 
+  /// Own last move: quality tint. Friend's last move: purple,
+  /// so it is obvious what they played if you looked away.
+  Map<Square, HighlightDetails> _boardHighlights() {
+    final verdict = _liveVerdict;
+    if (verdict != null) {
+      return qualityTintHighlights(
+        kingSquares: verdict.kingTint,
+        rookSquares: verdict.rookTint,
+        color: classColor(verdict.cls),
+      );
+    }
+    final moves = _game.movesUci;
+    if (moves.isEmpty) {
+      return const {};
+    }
+    final lastMover = moves.length.isOdd ? Side.white : Side.black;
+    if (lastMover != _peerSide) {
+      return const {};
+    }
+    final before = LocalGame.fromMoves(moves.sublist(0, moves.length - 1));
+    final squares = moveDisplaySquares(
+      before.position,
+      NormalMove.fromUci(moves.last),
+    );
+    return opponentMoveHighlights(squares.kingTint, squares.rookTint);
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ChessboardSettings(
@@ -2107,7 +2135,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       // friend's turn (red squares), it plays the instant yours
       // starts if still legal, tap the piece to cancel.
       colorScheme: qualityTintScheme(
-        _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
+        _liveVerdict == null
+            ? (_boardHighlights().isEmpty ? null : opponentMoveColor)
+            : classColor(_liveVerdict!.cls),
       ),
       blindfoldMode: !_entryDone,
       enablePremoves: true,
@@ -2149,14 +2179,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                               onMove: _onMove,
                               onTouchedSquare: _onTouchedSquare,
                               annotations: _liveAnnotations,
-                              squareHighlights:
-                                  _liveVerdict == null
-                                      ? const {}
-                                      : qualityTintHighlights(
-                                        kingSquares: _liveVerdict!.kingTint,
-                                        rookSquares: _liveVerdict!.rookTint,
-                                        color: classColor(_liveVerdict!.cls),
-                                      ),
+                              squareHighlights: _boardHighlights(),
                             ),
                           ),
                           if (_isOver)
