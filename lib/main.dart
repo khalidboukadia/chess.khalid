@@ -1653,7 +1653,6 @@ class _LobbyPageState extends State<LobbyPage> {
   bool _searching = false;
   bool _isHost = false;
   bool _spectator = false;
-  int _clockMinutes = 0;
   bool _navigated = false;
   String? _hostAddress;
   final TextEditingController _addressController = TextEditingController();
@@ -1799,24 +1798,6 @@ class _LobbyPageState extends State<LobbyPage> {
               ),
               const SizedBox(height: 20),
               if (!_searching) ...[
-                Wrap(
-                  spacing: 8,
-                  children: [
-                    for (final minutes in [0, 1, 3, 5, 10])
-                      ChoiceChip(
-                        label: Text(
-                          minutes == 0
-                              ? tr('noClock')
-                              : '$minutes ${tr('minutes')}',
-                        ),
-                        selected: _clockMinutes == minutes,
-                        onSelected: (_) {
-                          setState(() => _clockMinutes = minutes);
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: _host,
                   icon: const Icon(Icons.wifi_tethering, size: 20),
@@ -2242,10 +2223,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   void initState() {
     super.initState();
     _game = LocalGame.fromMoves(widget.debugMoves ?? const []);
-    if (widget.clockMinutes > 0) {
-      _setClock(widget.clockMinutes * 60 * 1000);
-      // Tell the guest and any spectators the time control.
-      _bridge.sendRaw('clock:${widget.clockMinutes}');
+    if (_mySide == Side.white && widget.debugMoves == null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _askClock());
     }
     _controller = ChessboardController(game: _buildGameData());
     _controller.addListener(_premoveSound);
@@ -2382,6 +2361,44 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     );
     if (illegal) {
       BoardSound.play('illegal');
+    }
+  }
+
+  /// White chooses before the first move: play with the
+  /// 10-minute clock or without.
+  Future<void> _askClock() async {
+    if (!mounted) {
+      return;
+    }
+    final withClock = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: _surface1,
+            title: Text(
+              tr('clockQuestion'),
+              style: const TextStyle(color: _ink, fontWeight: FontWeight.w700),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(tr('noClock'), style: const TextStyle(color: _ink)),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  foregroundColor: _onAccent,
+                ),
+                child: Text('10 ${tr('minutes')}'),
+              ),
+            ],
+          ),
+    );
+    if (withClock == true && mounted) {
+      setState(() => _setClock(10 * 60 * 1000));
+      _bridge.sendRaw('clock:10');
     }
   }
 
