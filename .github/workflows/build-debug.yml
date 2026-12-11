@@ -69,9 +69,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp build/app/outputs/flutter-apk/app-release.apk Matewave.apk
+          cp build/app/outputs/flutter-apk/app-release.apk chess.khalid.apk
           gh release delete phone-build --cleanup-tag --yes || true
-          gh release create phone-build Matewave.apk \
+          gh release create phone-build chess.khalid.apk \
             --target "$GITHUB_SHA" --prerelease \
-            --title "Phone build" \
-            --notes "Installable APK from commit ${GITHUB_SHA::7}"
+            --title "chess.khalid" \
+            --notes "chess.khalid installable APK from commit ${GITHUB_SHA::7}"
