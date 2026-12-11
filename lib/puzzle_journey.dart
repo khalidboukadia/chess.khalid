@@ -413,17 +413,21 @@ class _JourneyPainter extends CustomPainter {
         Color(i % 2 == 0 ? 0xFF8A6A48 : 0xFF6E5A44),
       );
     }
-    // Giant knight statues flanking the path.
-    for (var i = 0; i < 7; i++) {
-      final level = 7 + i * 15;
+    // Giant statues flanking the path: knights and bishops,
+    // light and dark, alternating sides as the path climbs.
+    for (var i = 0; i < 8; i++) {
+      final level = 7 + i * 13;
       final node = JourneyGeometry.nodeCenter(level, size.width);
       final left = i.isEven;
+      final bishop = i % 4 >= 2;
       final knight = art[left ? 'knight_light' : 'knight_dark'];
       final ground = Offset(
         left ? size.width * 0.15 : size.width * 0.85,
         _cy(node.dy + 30, size),
       );
-      if (knight != null) {
+      if (bishop) {
+        _bishopStatue(canvas, ground, height: 205, light: left);
+      } else if (knight != null) {
         const height = 205.0;
         final width = height * knight.width / knight.height;
         canvas.drawImageRect(
@@ -578,6 +582,88 @@ class _JourneyPainter extends CustomPainter {
               6 + i * 10.0,
               -94,
             );
+      canvas.drawPath(path, grain);
+    }
+    canvas.restore();
+  }
+
+  /// A wooden bishop statue in the same style as the knights:
+  /// mitre with its diagonal cut, ball finial, collar and base.
+  void _bishopStatue(
+    Canvas canvas,
+    Offset groundCenter, {
+    required double height,
+    required bool light,
+  }) {
+    final body = light ? const Color(0xFFE3C298) : const Color(0xFF4A3423);
+    final shade = light ? const Color(0xFFC49A68) : const Color(0xFF2E1F13);
+    final rim = light ? const Color(0xFFF0D7B0) : const Color(0xFF8A5A33);
+    canvas.save();
+    canvas.translate(groundCenter.dx, groundCenter.dy);
+    final s = height / 120;
+    canvas.scale(s, s);
+    canvas.drawOval(
+      const Rect.fromLTWH(-42, -7, 84, 14),
+      Paint()..color = Colors.black.withValues(alpha: 0.35),
+    );
+    canvas.drawOval(
+      const Rect.fromLTWH(-33, -15, 66, 17),
+      Paint()..color = shade,
+    );
+    canvas.drawOval(
+      const Rect.fromLTWH(-27, -26, 54, 14),
+      Paint()..color = body,
+    );
+    // Stem and collar.
+    final stem =
+        Path()
+          ..moveTo(-16, -27)
+          ..cubicTo(-13, -38, -11, -44, -13, -52)
+          ..lineTo(13, -52)
+          ..cubicTo(11, -44, 13, -38, 16, -27)
+          ..close();
+    canvas.drawPath(stem, Paint()..color = body);
+    canvas.drawOval(
+      const Rect.fromLTWH(-20, -58, 40, 12),
+      Paint()..color = shade,
+    );
+    // Mitre.
+    final mitre =
+        Path()
+          ..moveTo(-19, -54)
+          ..cubicTo(-22, -78, -13, -98, 0, -106)
+          ..cubicTo(13, -98, 22, -78, 19, -54)
+          ..quadraticBezierTo(0, -47, -19, -54)
+          ..close();
+    canvas.drawPath(mitre, Paint()..color = body);
+    // The diagonal cut.
+    canvas.save();
+    canvas.clipPath(mitre);
+    canvas.translate(2, -84);
+    canvas.rotate(0.7);
+    canvas.drawRect(
+      const Rect.fromLTWH(-2.5, -20, 5, 40),
+      Paint()..color = shade,
+    );
+    canvas.restore();
+    // Ball finial.
+    canvas.drawCircle(const Offset(0, -110), 7, Paint()..color = rim);
+    canvas.drawCircle(
+      const Offset(-2, -113),
+      2.4,
+      Paint()..color = Colors.white.withValues(alpha: 0.5),
+    );
+    // Wood grain curves.
+    final grain =
+        Paint()
+          ..color = shade.withValues(alpha: 0.5)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.6;
+    for (var i = -1; i <= 1; i++) {
+      final path =
+          Path()
+            ..moveTo(i * 11.0, -56)
+            ..cubicTo(i * 13.0, -74, i * 9.0, -90, i * 4.0, -102);
       canvas.drawPath(path, grain);
     }
     canvas.restore();
