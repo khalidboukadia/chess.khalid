@@ -45,68 +45,79 @@ class PuzzleDifficultyPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Same language as the home page: near-black green ground,
+    // surface cards, hairline borders, green accent.
     return Scaffold(
       backgroundColor: const Color(0xFF0C0F0E),
       body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => Navigator.of(context).pop(),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF161B19),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.arrow_back,
-                            size: 18,
-                            color: Colors.white,
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            tr('menu'),
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              GestureDetector(
+                onTap: () => Navigator.of(context).pop(),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 9,
                   ),
-                  const SizedBox(width: 10),
-                  Text(
-                    tr('puzzles'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF161B19),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: const Color(0xFF232B27)),
                   ),
-                ],
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.arrow_back,
+                        size: 18,
+                        color: Colors.white,
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        tr('menu'),
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  for (final band in PuzzleBand.values)
-                    _BadgeChoice(band: band),
-                ],
+              const SizedBox(height: 28),
+              Text(
+                tr('puzzles'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 30,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-          ],
+              const SizedBox(height: 6),
+              Text(
+                tr('puzzlesSub'),
+                style: const TextStyle(color: Color(0xFF9DB3A8), fontSize: 15),
+              ),
+              const SizedBox(height: 28),
+              const Spacer(),
+              SizedBox(
+                height: 360,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final band in PuzzleBand.values) ...[
+                      Expanded(child: _BadgeChoice(band: band)),
+                      if (band != PuzzleBand.hard) const SizedBox(width: 12),
+                    ],
+                  ],
+                ),
+              ),
+              const Spacer(flex: 2),
+            ],
+          ),
         ),
       ),
     );
@@ -127,47 +138,70 @@ class _BadgeChoice extends StatelessWidget {
               builder: (_) => PuzzleJourneyPage(band: band),
             ),
           ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Stack(
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF161B19),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: const Color(0xFF232B27)),
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Stack(
               alignment: Alignment.topCenter,
               children: [
                 Image.asset(
                   'assets/journey/${band.badge}.png',
-                  width: 112,
+                  width: 100,
                   filterQuality: FilterQuality.medium,
                 ),
-                // The writing plaque at the top of the badge carries
-                // the Elo needed for these puzzles.
+                // The Elo, written inside the badge plaque in the
+                // app's own Alphazet, sized to stay in its frame.
                 Positioned(
-                  top: 7,
-                  child: Text(
-                    band.elo,
-                    textDirection: TextDirection.ltr,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
-                      shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
+                  top: 6,
+                  child: SizedBox(
+                    width: 54,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        band.elo,
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontFamily: 'Alphazet',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 3),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ],
             ),
-          ),
-          const SizedBox(height: 10),
-          Text(
-            tr(band.labelKey),
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 17,
-              fontWeight: FontWeight.w700,
+            const SizedBox(height: 16),
+            Text(
+              tr(band.labelKey),
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-        ],
+            const SizedBox(height: 6),
+            Container(
+              width: 26,
+              height: 3,
+              decoration: BoxDecoration(
+                color: const Color(0xFF35E07E),
+                borderRadius: BorderRadius.circular(999),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
