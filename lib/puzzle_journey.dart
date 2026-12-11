@@ -651,5 +651,6 @@ class _JourneyPainter extends CustomPainter {
   bool shouldRepaint(covariant _JourneyPainter oldDelegate) =>
       oldDelegate.solved != solved ||
       oldDelegate.current != current ||
-      oldDelegate.art != art;
+      oldDelegate.art != art ||
+      oldDelegate.pawnCenter != pawnCenter;
 }
