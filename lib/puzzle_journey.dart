@@ -519,8 +519,7 @@ class _JourneyPainter extends CustomPainter {
     if (image == null) {
       return;
     }
-    // Level 100 is the big finale cube at the top of the page.
-    final width = index == levels.length - 1 ? 98.0 : 64.0;
+    const width = 64.0;
     final height = width * image.height / image.width;
     // Shadow, then the cube with its top panel centred on the node.
     canvas.drawOval(
@@ -541,11 +540,11 @@ class _JourneyPainter extends CustomPainter {
       // 2.5D number: the disc and digits lie flattened on the
       // isometric top face, as in the reference.
       canvas.save();
-      canvas.translate(cx, topY - 1);
-      canvas.scale(1, 0.86);
+      canvas.translate(cx, topY - 3);
+      canvas.scale(1, 0.96);
       canvas.drawCircle(
         Offset.zero,
-        index == levels.length - 1 ? 19 : 13,
+        13,
         Paint()..color = const Color(0xFF191919),
       );
       final text = TextPainter(
@@ -553,7 +552,8 @@ class _JourneyPainter extends CustomPainter {
           text: '${index + 1}',
           style: TextStyle(
             color: Colors.white,
-            fontSize: index == levels.length - 1 ? 21 : 15,
+            // Three digits shrink so 100 stays inside its disc.
+            fontSize: index + 1 >= 100 ? 11.5 : 15,
             fontWeight: FontWeight.w800,
             fontFamily: 'Alphazet',
           ),
