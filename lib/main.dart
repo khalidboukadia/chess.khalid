@@ -615,6 +615,7 @@ class _GamePageState extends State<GamePage> {
   }
 
   Map<Square, Annotation> _liveAnnotations = const {};
+  Timer? _liveTimer;
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
   bool _entryDone = false;
@@ -668,11 +669,23 @@ class _GamePageState extends State<GamePage> {
             _liveAnnotations = liveAnnotation(verdict);
             _liveVerdict = verdict;
           });
+          // The quality mark stays at most two seconds; the next
+          // move clears it sooner through _clearLive.
+          _liveTimer?.cancel();
+          _liveTimer = Timer(const Duration(seconds: 2), () {
+            if (mounted) {
+              setState(() {
+                _liveAnnotations = const {};
+                _liveVerdict = null;
+              });
+            }
+          });
         })
         .catchError((Object _) {});
   }
 
   void _clearLive() {
+    _liveTimer?.cancel();
     _liveToken++;
     _liveAnnotations = const {};
     _liveVerdict = null;
@@ -2273,6 +2286,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   }
 
   Map<Square, Annotation> _liveAnnotations = const {};
+  Timer? _liveTimer;
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
   bool _entryDone = false;
@@ -2326,11 +2340,23 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             _liveAnnotations = liveAnnotation(verdict);
             _liveVerdict = verdict;
           });
+          // The quality mark stays at most two seconds; the next
+          // move clears it sooner through _clearLive.
+          _liveTimer?.cancel();
+          _liveTimer = Timer(const Duration(seconds: 2), () {
+            if (mounted) {
+              setState(() {
+                _liveAnnotations = const {};
+                _liveVerdict = null;
+              });
+            }
+          });
         })
         .catchError((Object _) {});
   }
 
   void _clearLive() {
+    _liveTimer?.cancel();
     _liveToken++;
     _liveAnnotations = const {};
     _liveVerdict = null;
@@ -3254,6 +3280,7 @@ class _AiGamePageState extends State<AiGamePage> {
   }
 
   Map<Square, Annotation> _liveAnnotations = const {};
+  Timer? _liveTimer;
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
   bool _entryDone = false;
@@ -3307,11 +3334,23 @@ class _AiGamePageState extends State<AiGamePage> {
             _liveAnnotations = liveAnnotation(verdict);
             _liveVerdict = verdict;
           });
+          // The quality mark stays at most two seconds; the next
+          // move clears it sooner through _clearLive.
+          _liveTimer?.cancel();
+          _liveTimer = Timer(const Duration(seconds: 2), () {
+            if (mounted) {
+              setState(() {
+                _liveAnnotations = const {};
+                _liveVerdict = null;
+              });
+            }
+          });
         })
         .catchError((Object _) {});
   }
 
   void _clearLive() {
+    _liveTimer?.cancel();
     _liveToken++;
     _liveAnnotations = const {};
     _liveVerdict = null;
