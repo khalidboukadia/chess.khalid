@@ -11,6 +11,7 @@ import 'package:matewave/book.dart';
 import 'package:matewave/engine.dart';
 import 'package:matewave/l10n.dart';
 import 'package:matewave/main.dart';
+import 'package:matewave/puzzle_journey.dart';
 import 'package:matewave/puzzles.dart';
 import 'package:matewave/storage.dart';
 import 'package:material_ui/material_ui.dart';
@@ -133,7 +134,12 @@ void main() {
         .setMockMethodCallHandler(const MethodChannel('matewave/storage'), (
           call,
         ) async {
-          return call.method == 'load' ? saved.encode() : null;
+          return switch (call.method) {
+            'load' => saved.encode(),
+            // Levels 1-2 of the journey solved, like the reference.
+            'loadSolved' => '["HF4gF","hCBIn"]',
+            _ => null,
+          };
         });
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
@@ -321,7 +327,8 @@ void main() {
   catalogue('puzzles in Arabic', (tester) async {
     langNotifier.value = AppLang.ar;
     addTearDown(() => langNotifier.value = AppLang.en);
-    await shoot(tester, themed(const PuzzlesHubPage()), '15-puzzles-hub-ar');
+    await tester.runAsync(PuzzleBank.load);
+    await shoot(tester, themed(const PuzzleJourneyPage()), '15-puzzles-hub-ar');
     final bank = await tester.runAsync(PuzzleBank.load);
     final sample = bank!.firstWhere((p) => p.level == 0 && p.type == 'mateIn1');
     await shoot(tester, themed(PuzzlePage(pool: [sample])), '16-puzzle-ar');
@@ -375,7 +382,8 @@ void main() {
   });
 
   catalogue('puzzles', (tester) async {
-    await shoot(tester, themed(const PuzzlesHubPage()), '13-puzzles-hub');
+    await tester.runAsync(PuzzleBank.load);
+    await shoot(tester, themed(const PuzzleJourneyPage()), '13-puzzles-hub');
     final bank = await tester.runAsync(PuzzleBank.load);
     final sample = bank!.firstWhere((p) => p.level == 0 && p.type == 'mateIn1');
     await shoot(tester, themed(PuzzlePage(pool: [sample])), '14-puzzle');

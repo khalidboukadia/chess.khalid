@@ -9,7 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'engine.dart';
 import 'game.dart';
 import 'lan.dart';
-import 'puzzles.dart';
+
+import 'puzzle_journey.dart';
 import 'sound.dart';
 import 'stockfish.dart';
 import 'analysis.dart';
@@ -283,7 +284,7 @@ class _HomePageState extends State<HomePage> {
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (_) => const PuzzlesHubPage(),
+                                  builder: (_) => const PuzzleJourneyPage(),
                                 ),
                               );
                             },
