@@ -26,11 +26,17 @@ import 'storage.dart';
 /// owner's wood, gold and diamond badges. The plaque on each badge
 /// carries the Elo needed for its puzzles.
 enum PuzzleBand {
-  easy(0, 'badge_easy', 'easy', '< 1000'),
-  medium(1000, 'badge_medium', 'medium', '> 1000'),
-  hard(1400, 'badge_hard', 'hard', '> 1400');
+  easy(0, 'badge_easy', 'easy', '< 1000', 'assets/journey'),
+  medium(1000, 'badge_medium', 'medium', '> 1000', 'assets/journey_medium'),
+  hard(1400, 'badge_hard', 'hard', '> 1400', 'assets/journey');
 
-  const PuzzleBand(this.minRating, this.badge, this.labelKey, this.elo);
+  const PuzzleBand(
+    this.minRating,
+    this.badge,
+    this.labelKey,
+    this.elo,
+    this.artDir,
+  );
 
   /// First puzzle rating of the band; its 100 levels are the
   /// easiest 100 at or above it.
@@ -38,6 +44,9 @@ enum PuzzleBand {
   final String badge;
   final String labelKey;
   final String elo;
+
+  /// Each band has its own journey shape and art.
+  final String artDir;
 }
 
 class PuzzleDifficultyPage extends StatelessWidget {
@@ -287,7 +296,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
     final art = <String, ui.Image>{};
     for (final name in names) {
       final data = await rootBundle.load(
-        'assets/journey/$name.${name == 'wood_bg' ? 'jpg' : 'png'}',
+        '${widget.band.artDir}/$name.${name == 'wood_bg' ? 'jpg' : 'png'}',
       );
       final codec = await ui.instantiateImageCodec(
         data.buffer.asUint8List(),

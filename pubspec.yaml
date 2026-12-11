@@ -40,6 +40,7 @@ flutter:
     - assets/openings.json.gz
     - assets/flair/
     - assets/journey/
+    - assets/journey_medium/
   fonts:
     - family: Alphazet
       fonts:

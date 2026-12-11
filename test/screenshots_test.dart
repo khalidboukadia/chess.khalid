@@ -431,6 +431,24 @@ void main() {
     await shoot(tester, themed(const PuzzleDifficultyPage()), '26-difficulty');
   });
 
+  catalogue('medium journey', (tester) async {
+    await tester.runAsync(PuzzleBank.load);
+    tester.view.physicalSize = const Size(720, 1560);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        themed(const PuzzleJourneyPage(band: PuzzleBand.medium)),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    });
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/27-journey-medium.png'),
+    );
+  });
+
   catalogue('king result markers', (tester) async {
     tester.view.physicalSize = const Size(720, 1560);
     tester.view.devicePixelRatio = 2.0;
