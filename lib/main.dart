@@ -284,7 +284,7 @@ class _HomePageState extends State<HomePage> {
                             onTap: () {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
-                                  builder: (_) => const PuzzleJourneyPage(),
+                                  builder: (_) => const PuzzleDifficultyPage(),
                                 ),
                               );
                             },

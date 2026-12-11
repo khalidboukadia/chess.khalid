@@ -427,6 +427,10 @@ void main() {
     );
   });
 
+  catalogue('puzzle difficulty badges', (tester) async {
+    await shoot(tester, themed(const PuzzleDifficultyPage()), '26-difficulty');
+  });
+
   catalogue('king result markers', (tester) async {
     tester.view.physicalSize = const Size(720, 1560);
     tester.view.devicePixelRatio = 2.0;

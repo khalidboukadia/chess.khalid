@@ -21,8 +21,166 @@ import 'storage.dart';
 ///
 /// Later shapes for the other puzzle groups will sit beside this
 /// one; for now Puzzles opens straight onto this journey.
+/// Difficulty bands (owner's order 2026-12-11): a page before the
+/// journey where the player picks Easy, Medium or Hard on the
+/// owner's wood, gold and diamond badges. The plaque on each badge
+/// carries the Elo needed for its puzzles.
+enum PuzzleBand {
+  easy(0, 'badge_easy', 'easy', 'Elo < 1000'),
+  medium(1000, 'badge_medium', 'medium', 'Elo > 1000'),
+  hard(1400, 'badge_hard', 'hard', 'Elo > 1400');
+
+  const PuzzleBand(this.minRating, this.badge, this.labelKey, this.elo);
+
+  /// First puzzle rating of the band; its 100 levels are the
+  /// easiest 100 at or above it.
+  final int minRating;
+  final String badge;
+  final String labelKey;
+  final String elo;
+}
+
+class PuzzleDifficultyPage extends StatelessWidget {
+  const PuzzleDifficultyPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0C0F0E),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.of(context).pop(),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF161B19),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.arrow_back,
+                            size: 18,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            tr('menu'),
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Text(
+                    tr('puzzles'),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                children: [
+                  for (final band in PuzzleBand.values)
+                    _BadgeChoice(band: band),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BadgeChoice extends StatelessWidget {
+  const _BadgeChoice({required this.band});
+
+  final PuzzleBand band;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap:
+          () => Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => PuzzleJourneyPage(band: band),
+            ),
+          ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 112,
+            child: Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                Image.asset(
+                  'assets/journey/${band.badge}.png',
+                  width: 112,
+                  filterQuality: FilterQuality.medium,
+                ),
+                // The writing plaque at the top of the badge carries
+                // the Elo needed for these puzzles.
+                Positioned(
+                  top: 7,
+                  child: Text(
+                    band.elo,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            tr(band.labelKey),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 17,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class PuzzleJourneyPage extends StatefulWidget {
-  const PuzzleJourneyPage({super.key, this.debugHopFrom});
+  const PuzzleJourneyPage({
+    super.key,
+    this.band = PuzzleBand.easy,
+    this.debugHopFrom,
+  });
+
+  final PuzzleBand band;
 
   /// Test hook: play the pawn hop from this level on open, so the
   /// animation can be recorded frame by frame.
@@ -119,7 +277,11 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       return;
     }
     setState(() {
-      _levels = levels.take(100).toList();
+      _levels =
+          levels
+              .where((p) => p.rating >= widget.band.minRating)
+              .take(100)
+              .toList();
       _solved = solved;
     });
     _scrollToCurrent();
