@@ -2395,7 +2395,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           final second = myMs ~/ 1000;
           if (second != _lastTickSecond) {
             _lastTickSecond = second;
-            BoardSound.play('lowtime');
+            BoardSound.play('tick');
           }
         }
         if (_whiteMs <= 0 || _blackMs <= 0) {
