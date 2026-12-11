@@ -1,37 +1,32 @@
-# Matewave — Local Chess
+# chess.khalid
 
-Two players, one phone. A simple, fully offline chess app: no AI, no online
-play, no accounts, no ads.
+A chess app for Android, in English and Arabic (full right-to-left).
 
-The board turns to face whoever is to move, the far player's pieces are
-turned toward them, and each end of the phone has its own bar with undo and
-restart. Full rules — castling, en passant, promotion, check, checkmate and
-stalemate — with a move list and last-move highlighting.
+**Download:** [latest phone build](https://github.com/khalidboukadia/myoriginalchess/releases/tag/phone-build)
 
-## Built with Lichess' own libraries
+## Modes
 
-The board and the rules are not reimplementations. This repository vendors
-the complete original projects, used through local path dependencies:
+- **Local Chess** — two players on one phone, pieces facing each player.
+- **Two phones** — play over your local network or a hotspot, no accounts.
+- **Play vs AI** — three levels, fully offline.
+- **Puzzles** — three journeys of 100 levels each (Easy, Medium, Hard),
+  with a pawn that hops to the next level when you solve one.
 
-- **flutter-chessground** (`packages/flutter-chessground`) — Lichess'
-  Chessground board for Flutter, with its original piece sets and board
-  themes (this app uses the cburnett pieces on the brown board).
-  Upstream: https://github.com/lichess-org/flutter-chessground
-- **dartchess** (`packages/dartchess`) — Lichess' chess rules engine in Dart.
-  Upstream: https://github.com/lichess-org/dartchess
+## Features
 
-Both keep their own licenses inside their folders. The app itself is a
-Flutter rewrite of the earlier Kotlin Matewave app and remains under the
-GNU General Public License v3.0 (see `LICENSE`).
+- Lichess board (flutter-chessground) with cburnett pieces.
+- Live move grading and full post-game analysis with embedded Stockfish:
+  brilliant, great, best, book, mistakes and blunders, with the best line.
+- Chess.com-style result markers on the kings, premoves, move sounds.
+- 5,000 offline Lichess puzzles, opening book detection.
+- Save and resume a local game.
 
-## Development
+## Built with
 
-```sh
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --debug
-```
+- Flutter, with Lichess' [flutter-chessground](https://github.com/lichess-org/flutter-chessground)
+  and [dartchess](https://github.com/lichess-org/dartchess) vendored in `packages/`.
+- Stockfish 13 (GPL-3.0) embedded for analysis.
 
-Requires Flutter 3.50 / Dart 3.14 (the vendored chessground 11.1.0 needs
-Flutter ≥ 3.29, Dart ≥ 3.7).
+## License
+
+GPL-3.0. Forked from [Matewave](https://github.com/kalarina-bit/Matewave).
