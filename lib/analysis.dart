@@ -144,7 +144,12 @@ MoveClass classifyMove({
 }) {
   final drop = winBefore - winAfter;
   if (isBest || drop <= 0.5) {
-    return isSacrifice ? MoveClass.brilliant : MoveClass.best;
+    // Brilliant is rare: only the engine's own top move, a real
+    // material sacrifice, and a position that is not already won
+    // or lost. Everything else the engine loves is just Best.
+    final brilliant =
+        isBest && isSacrifice && winBefore >= 35 && winBefore <= 90;
+    return brilliant ? MoveClass.brilliant : MoveClass.best;
   }
   if (winBefore >= 70 && drop >= 20) {
     return MoveClass.miss;
@@ -198,28 +203,47 @@ bool isSacrifice(Position before, Move move) {
   if (piece.role == Role.king || piece.role == Role.pawn) {
     return false;
   }
-  final value = _pieceValue(piece.role);
-  final opponent = before.turn.opposite;
-  var cheapestAttacker = 1 << 30;
-  var attackers = 0;
-  for (final square in after.board.attacksTo(dest, opponent).squares) {
-    final attacker = after.board.pieceAt(square);
-    if (attacker != null) {
-      attackers++;
-      cheapestAttacker = math.min(cheapestAttacker, _pieceValue(attacker.role));
+  // What was captured on the way in offsets the loss: taking a
+  // defended queen with a rook is a win, not a sacrifice.
+  final captured = before.board.pieceAt(dest);
+  final capturedValue = captured == null ? 0 : _pieceValue(captured.role);
+  // Static exchange on the destination square: both sides capture
+  // with their cheapest piece until one side stops. The mover's
+  // net material loss must be real (a minor piece or more).
+  List<int> valuesOf(Side side) {
+    final values = <int>[];
+    for (final square in after.board.attacksTo(dest, side).squares) {
+      final attacker = after.board.pieceAt(square);
+      if (attacker != null) {
+        values.add(_pieceValue(attacker.role));
+      }
     }
+    return values..sort();
   }
-  if (attackers == 0) {
+
+  final attackers = valuesOf(before.turn.opposite);
+  final defenders = valuesOf(before.turn);
+  if (attackers.isEmpty) {
     return false;
   }
-  var defenders = 0;
-  for (final _ in after.board.attacksTo(dest, before.turn).squares) {
-    defenders++;
+  // Gains list from the opponent's point of view.
+  final gains = <int>[_pieceValue(piece.role)];
+  var onSquare = attackers.removeAt(0);
+  var turn = 0; // 0 = defender recaptures next
+  while (true) {
+    final pool = turn == 0 ? defenders : attackers;
+    if (pool.isEmpty) {
+      break;
+    }
+    gains.add(onSquare - gains.last);
+    onSquare = pool.removeAt(0);
+    turn = 1 - turn;
   }
-  if (defenders == 0) {
-    return true;
+  for (var i = gains.length - 2; i >= 0; i--) {
+    gains[i] = -math.max(-gains[i], gains[i + 1]);
   }
-  return cheapestAttacker < value && defenders <= attackers;
+  final netLoss = gains[0] - capturedValue;
+  return netLoss >= 200;
 }
 
 /// The engine's verdict on one position: its best move and the score

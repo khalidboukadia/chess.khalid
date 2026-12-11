@@ -2776,15 +2776,28 @@ class _AiGamePageState extends State<AiGamePage> {
     });
     final stopwatch = Stopwatch()..start();
     String? uci;
-    try {
-      uci = await compute(bestMoveUciForFen, (
-        _game.position.fen,
-        widget.level.index,
-      ));
-    } catch (_) {
-      // Isolate unavailable on this device: think on the spot instead.
-      final pick = ChessEngine().bestMove(_game.position, widget.level);
-      uci = pick?.move.uci;
+    // Real Stockfish plays, capped by skill per level; the Dart
+    // engine is only a fallback if Stockfish cannot start.
+    final (skill, searchMs) = switch (widget.level) {
+      AiLevel.easy => (2, 120),
+      AiLevel.medium => (8, 300),
+      AiLevel.hard => (20, 800),
+    };
+    uci = await StockfishEngine.playMove(
+      _game.position.fen,
+      skill: skill,
+      moveTimeMs: searchMs,
+    );
+    if (uci == null) {
+      try {
+        uci = await compute(bestMoveUciForFen, (
+          _game.position.fen,
+          widget.level.index,
+        ));
+      } catch (_) {
+        final pick = ChessEngine().bestMove(_game.position, widget.level);
+        uci = pick?.move.uci;
+      }
     }
     // If the engine decided faster than a human would, hold the move
     // until the thinking time has passed.

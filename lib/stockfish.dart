@@ -139,6 +139,37 @@ class StockfishEngine {
     return result;
   }
 
+  /// The engine itself plays: Stockfish at a capped skill level
+  /// (0-20) searches [fen] and returns its move. Used by Play vs
+  /// AI, so the opponent is real Stockfish, not the Dart code.
+  /// Bypasses the eval cache and restores full skill afterwards.
+  static Future<String?> playMove(
+    String fen, {
+    required int skill,
+    required int moveTimeMs,
+  }) async {
+    if (!await ensureStarted()) {
+      return null;
+    }
+    final completer = Completer<String?>();
+    _tail = _tail.then((_) async {
+      try {
+        final process = _process!;
+        process.stdin.writeln('setoption name Skill Level value $skill');
+        await process.stdin.flush();
+        final result = await _runSearch(fen, moveTimeMs);
+        process.stdin.writeln('setoption name Skill Level value 20');
+        await process.stdin.flush();
+        completer.complete(result?.$1);
+      } catch (_) {
+        if (!completer.isCompleted) {
+          completer.complete(null);
+        }
+      }
+    });
+    return completer.future;
+  }
+
   static Future<(String, int)?> _runSearch(String fen, int moveTimeMs) async {
     final process = _process;
     if (process == null) {
