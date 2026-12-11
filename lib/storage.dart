@@ -136,6 +136,7 @@ class HistoryGame {
     required this.result,
     required this.movesUci,
     required this.playedAt,
+    this.saved = false,
   });
 
   /// 'local', 'ai' or 'online'.
@@ -146,11 +147,23 @@ class HistoryGame {
   final List<String> movesUci;
   final DateTime playedAt;
 
+  /// Permanent save: never deleted by the history trim.
+  final bool saved;
+
+  HistoryGame copyWith({bool? saved}) => HistoryGame(
+    mode: mode,
+    result: result,
+    movesUci: movesUci,
+    playedAt: playedAt,
+    saved: saved ?? this.saved,
+  );
+
   Map<String, dynamic> toJson() => {
     'mode': mode,
     'result': result,
     'moves': movesUci,
     'at': playedAt.toIso8601String(),
+    'saved': saved,
   };
 
   static HistoryGame? fromJson(dynamic raw) {
@@ -161,6 +174,7 @@ class HistoryGame {
         result: map['result'] as String,
         movesUci: (map['moves'] as List<dynamic>).cast<String>(),
         playedAt: DateTime.parse(map['at'] as String),
+        saved: map['saved'] == true,
       );
     } catch (_) {
       return null;
@@ -169,15 +183,36 @@ class HistoryGame {
 }
 
 /// Finished-game history, newest first. The owner's rule: at most
-/// 10 games; when the count would reach 10, the two oldest are
-/// deleted, and so on every time it fills again.
+/// 20 games; when the count would reach 20, the two oldest are
+/// deleted, and so on every time it fills again. Permanently saved
+/// games are never deleted.
 extension GameHistory on GameStorage {
   static List<HistoryGame> trimHistory(List<HistoryGame> games) {
-    var list = List<HistoryGame>.of(games);
-    while (list.length >= 10) {
-      list = list.sublist(0, list.length - 2);
+    final list = List<HistoryGame>.of(games);
+    while (list.length >= 20) {
+      var removed = 0;
+      for (var i = list.length - 1; i >= 0 && removed < 2; i--) {
+        if (!list[i].saved) {
+          list.removeAt(i);
+          removed++;
+        }
+      }
+      if (removed == 0) {
+        break;
+      }
     }
     return list;
+  }
+
+  static Future<void> saveAll(List<HistoryGame> games) async {
+    try {
+      await GameStorage._channel.invokeMethod<void>(
+        'saveHistory',
+        jsonEncode(games.map((g) => g.toJson()).toList()),
+      );
+    } catch (_) {
+      // Storage unavailable.
+    }
   }
 
   static Future<List<HistoryGame>> loadHistory() async {

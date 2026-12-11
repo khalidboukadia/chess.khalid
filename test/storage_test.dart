@@ -24,18 +24,24 @@ void main() {
     });
   });
 
-  test('history keeps at most 10, deleting two oldest at the cap', () {
-    HistoryGame game(int n) => HistoryGame(
+  test('history keeps at most 20, deleting two oldest at the cap', () {
+    HistoryGame game(int n, {bool saved = false}) => HistoryGame(
       mode: 'local',
       result: 'white',
       movesUci: ['e2e4'],
       playedAt: DateTime(2026, 12, n),
+      saved: saved,
     );
-    // Newest first: 10 games -> two oldest (last two) deleted.
-    final ten = [for (var i = 10; i >= 1; i--) game(i)];
-    final trimmed = GameHistory.trimHistory(ten);
-    expect(trimmed.length, 8);
+    // Newest first: 20 games -> two oldest (last two) deleted.
+    final twenty = [for (var i = 20; i >= 1; i--) game(i)];
+    final trimmed = GameHistory.trimHistory(twenty);
+    expect(trimmed.length, 18);
     expect(trimmed.last.playedAt.day, 3);
-    expect(GameHistory.trimHistory(ten.sublist(0, 9)).length, 9);
+    expect(GameHistory.trimHistory(twenty.sublist(0, 19)).length, 19);
+    // Permanently saved games are never deleted.
+    final withSaved = [for (var i = 20; i >= 1; i--) game(i, saved: i == 1)];
+    final kept = GameHistory.trimHistory(withSaved);
+    expect(kept.length, 18);
+    expect(kept.any((g) => g.playedAt.day == 1 && g.saved), isTrue);
   });
 }

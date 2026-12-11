@@ -1298,8 +1298,10 @@ class _ListCard extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.onTap,
+    this.trailing,
   });
 
+  final Widget? trailing;
   final Widget leading;
   final String title;
   final String subtitle;
@@ -1352,12 +1354,13 @@ class _ListCard extends StatelessWidget {
                   ],
                 ),
               ),
-              Icon(
-                langNotifier.value.isRtl
-                    ? Icons.chevron_left
-                    : Icons.chevron_right,
-                color: _ink.withValues(alpha: 0.55),
-              ),
+              trailing ??
+                  Icon(
+                    langNotifier.value.isRtl
+                        ? Icons.chevron_left
+                        : Icons.chevron_right,
+                    color: _ink.withValues(alpha: 0.55),
+                  ),
             ],
           ),
         ),
@@ -1466,8 +1469,32 @@ class _SettingsButton extends StatelessWidget {
 }
 
 /// Finished games, newest first; tap one to analyse it.
-class HistoryPage extends StatelessWidget {
+class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
+
+  @override
+  State<HistoryPage> createState() => _HistoryPageState();
+}
+
+class _HistoryPageState extends State<HistoryPage> {
+  List<HistoryGame>? _games;
+
+  @override
+  void initState() {
+    super.initState();
+    GameHistory.loadHistory().then((games) {
+      if (mounted) {
+        setState(() => _games = games);
+      }
+    });
+  }
+
+  Future<void> _toggleSaved(int index) async {
+    final games = List<HistoryGame>.of(_games!);
+    games[index] = games[index].copyWith(saved: !games[index].saved);
+    setState(() => _games = games);
+    await GameHistory.saveAll(games);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1496,10 +1523,9 @@ class HistoryPage extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: FutureBuilder<List<HistoryGame>>(
-                future: GameHistory.loadHistory(),
-                builder: (context, snapshot) {
-                  final games = snapshot.data ?? const <HistoryGame>[];
+              child: Builder(
+                builder: (context) {
+                  final games = _games ?? const <HistoryGame>[];
                   if (games.isEmpty) {
                     return Center(
                       child: Text(
@@ -1541,6 +1567,18 @@ class HistoryPage extends StatelessWidget {
                           title: '$mode · $result',
                           subtitle:
                               '${game.movesUci.length} ${tr('moves')} · $date',
+                          trailing: IconButton(
+                            onPressed: () => _toggleSaved(i),
+                            icon: Icon(
+                              game.saved
+                                  ? Icons.bookmark
+                                  : Icons.bookmark_border,
+                              color:
+                                  game.saved
+                                      ? _accent
+                                      : _ink.withValues(alpha: 0.55),
+                            ),
+                          ),
                           onTap: () {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
@@ -2344,10 +2382,15 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         } else {
           _blackMs -= 200;
         }
+        // A tick every second through the last minute of my clock
+        // (sound file to be swapped for the owner's pick).
         final myMs = _mySide == Side.white ? _whiteMs : _blackMs;
-        if (!_lowTimeWarned && myMs <= 60000 && myMs > 0) {
-          _lowTimeWarned = true;
-          BoardSound.play('lowtime');
+        if (_game.turn == _mySide && myMs <= 60000 && myMs > 0) {
+          final second = myMs ~/ 1000;
+          if (second != _lastTickSecond) {
+            _lastTickSecond = second;
+            BoardSound.play('lowtime');
+          }
         }
         if (_whiteMs <= 0 || _blackMs <= 0) {
           _flaggedBy = _whiteMs <= 0 ? Side.white : Side.black;
@@ -2371,7 +2414,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     return base;
   }
 
-  bool _lowTimeWarned = false;
+  int _lastTickSecond = -1;
 
   void _onMove(Move move, {bool? viaDragAndDrop}) {
     _illegal.onMovePlayed();
