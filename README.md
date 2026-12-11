@@ -2,7 +2,7 @@
 
 A chess app for Android, in English and Arabic (full right-to-left).
 
-**Download:** [latest phone build](https://github.com/khalidboukadia/myoriginalchess/releases/tag/phone-build)
+**Download:** [latest phone build](https://github.com/khalidboukadia/chess.khalid/releases/tag/phone-build)
 
 ## Modes
 
