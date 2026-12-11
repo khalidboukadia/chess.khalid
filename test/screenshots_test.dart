@@ -409,6 +409,24 @@ void main() {
     await shoot(tester, themed(PuzzlePage(pool: [sample])), '14-puzzle');
   });
 
+  catalogue('journey top level 100', (tester) async {
+    await tester.runAsync(PuzzleBank.load);
+    await shoot(
+      tester,
+      themed(const PuzzleJourneyPage()),
+      '25-journey-top',
+      prepare: (tester) async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 400)),
+        );
+        await tester.pump();
+        // Scroll to the very top: level 100 must show cleanly.
+        await tester.drag(find.byType(Scrollable), const Offset(0, 9000));
+        await tester.pumpAndSettle();
+      },
+    );
+  });
+
   catalogue('king result markers', (tester) async {
     tester.view.physicalSize = const Size(720, 1560);
     tester.view.devicePixelRatio = 2.0;

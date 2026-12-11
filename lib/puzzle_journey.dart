@@ -54,7 +54,6 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
       'cube_wood',
       'cube_green',
       'pawn',
-      'glow',
       'puzzle_piece',
       'plank',
       'arrow',
@@ -64,12 +63,32 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
       'wood_bg',
       'cube_current',
     ];
+    // Decode each sprite near its display size (2x for sharpness)
+    // so the map holds little texture memory on a low-end phone.
+    const targetWidths = {
+      'knight_light': 220,
+      'knight_dark': 240,
+      'cube_wood': 160,
+      'cube_green': 160,
+      'cube_current': 160,
+      'pawn': 140,
+      'puzzle_piece': 420,
+      'plank': 400,
+      'arrow': 160,
+      'tree_light': 520,
+      'tree_dark': 520,
+      'twig': 160,
+      'wood_bg': 720,
+    };
     final art = <String, ui.Image>{};
     for (final name in names) {
       final data = await rootBundle.load(
         'assets/journey/$name.${name == 'wood_bg' ? 'jpg' : 'png'}',
       );
-      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      final codec = await ui.instantiateImageCodec(
+        data.buffer.asUint8List(),
+        targetWidth: targetWidths[name],
+      );
       art[name] = (await codec.getNextFrame()).image;
     }
     if (mounted) {
@@ -323,8 +342,15 @@ class _JourneyPainter extends CustomPainter {
   // Canvas y grows downward; geometry y grows upward from the bottom.
   double _cy(double yFromBottom, Size size) => size.height - yFromBottom;
 
+  /// Visible band of the map, so scrolling 100 levels only paints
+  /// what is on screen (plus a margin for tall sprites).
+  Rect _visible = Rect.largest;
+
+  bool _onScreen(Offset center) => _visible.contains(center);
+
   @override
   void paint(Canvas canvas, Size size) {
+    _visible = canvas.getLocalClipBounds().inflate(240);
     _background(canvas, size);
     _decor(canvas, size);
     // Farther (higher) cubes first so nearer ones overlap them.
@@ -348,6 +374,10 @@ class _JourneyPainter extends CustomPainter {
     final tileHeight = size.width * bg.height / bg.width;
     var flip = false;
     for (var y = size.height; y > -tileHeight; y -= tileHeight) {
+      if (y < _visible.top - tileHeight || y - tileHeight > _visible.bottom) {
+        flip = !flip;
+        continue;
+      }
       canvas.save();
       if (flip) {
         canvas.translate(0, 2 * y - tileHeight);
@@ -374,7 +404,7 @@ class _JourneyPainter extends CustomPainter {
     double opacity = 1,
   }) {
     final image = art[name];
-    if (image == null) {
+    if (image == null || !_onScreen(center)) {
       return;
     }
     final height = width * image.height / image.width;
@@ -474,6 +504,9 @@ class _JourneyPainter extends CustomPainter {
     final node = JourneyGeometry.nodeCenter(index, size.width);
     final cx = node.dx;
     final topY = _cy(node.dy, size);
+    if (!_onScreen(Offset(cx, topY))) {
+      return;
+    }
     final done = solved.contains(levels[index].id);
     // The path alternates one normal cube, one white-topped
     // cube, as in the reference; completed levels are green.
