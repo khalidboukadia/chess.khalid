@@ -507,8 +507,8 @@ class _JourneyPainter extends CustomPainter {
       // 2.5D number: the disc and digits lie flattened on the
       // isometric top face, as in the reference.
       canvas.save();
-      canvas.translate(cx, topY);
-      canvas.scale(1, 0.72);
+      canvas.translate(cx, topY - 1);
+      canvas.scale(1, 0.86);
       canvas.drawCircle(
         Offset.zero,
         13,
