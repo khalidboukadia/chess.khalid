@@ -997,12 +997,7 @@ class _JourneyPainter extends CustomPainter {
       pawn,
       Rect.fromLTWH(0, 0, pawn.width.toDouble(), pawn.height.toDouble()),
       Rect.fromLTWH(cx - w / 2, groundY - lift - h + 6, w, h),
-      Paint()
-        ..filterQuality = FilterQuality.medium
-        ..colorFilter =
-            _medium
-                ? const ColorFilter.mode(Color(0xFF9BD67E), BlendMode.modulate)
-                : null,
+      Paint()..filterQuality = FilterQuality.medium,
     );
   }
 
