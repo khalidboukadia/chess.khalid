@@ -124,54 +124,80 @@ class PuzzleDifficultyPage extends StatelessWidget {
   }
 }
 
-class _BadgeChoice extends StatelessWidget {
+class _BadgeChoice extends StatefulWidget {
   const _BadgeChoice({required this.band});
 
   final PuzzleBand band;
 
   @override
+  State<_BadgeChoice> createState() => _BadgeChoiceState();
+}
+
+class _BadgeChoiceState extends State<_BadgeChoice> {
+  bool _pressed = false;
+
+  void _open() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PuzzleJourneyPage(band: widget.band),
+      ),
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    // The circle in the middle of the badge is the button: press
+    // it and it sinks in, then the puzzles open.
     return GestureDetector(
-      onTap:
-          () => Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => PuzzleJourneyPage(band: band),
-            ),
-          ),
+      onTapDown: (_) => setState(() => _pressed = true),
+      onTapCancel: () => setState(() => _pressed = false),
+      onTapUp: (_) {
+        Future<void>.delayed(const Duration(milliseconds: 160), () {
+          if (mounted) {
+            setState(() => _pressed = false);
+            _open();
+          }
+        });
+      },
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              Image.asset(
-                'assets/journey/${band.badge}.png',
-                width: 100,
-                filterQuality: FilterQuality.medium,
-              ),
-              // The Elo, written inside the badge plaque in the
-              // app's own Alphazet, sized to stay in its frame.
-              Positioned(
-                top: 6,
-                child: SizedBox(
-                  width: 54,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      band.elo,
-                      textDirection: TextDirection.ltr,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontFamily: 'Alphazet',
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w600,
-                        shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
+          AnimatedScale(
+            scale: _pressed ? 0.96 : 1,
+            duration: const Duration(milliseconds: 120),
+            curve: Curves.easeOut,
+            child: Stack(
+              alignment: Alignment.topCenter,
+              children: [
+                Image.asset(
+                  'assets/journey/${widget.band.badge}.png',
+                  width: 100,
+                  filterQuality: FilterQuality.medium,
+                ),
+                Positioned(
+                  top: 6,
+                  child: SizedBox(
+                    width: 54,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        widget.band.elo,
+                        textDirection: TextDirection.ltr,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontFamily: 'Alphazet',
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w600,
+                          shadows: [
+                            Shadow(color: Colors.black54, blurRadius: 3),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
