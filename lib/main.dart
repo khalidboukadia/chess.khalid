@@ -1596,6 +1596,7 @@ class _LobbyPageState extends State<LobbyPage> {
   String _status = tr('lobbyExplain');
   bool _searching = false;
   bool _isHost = false;
+  bool _spectator = false;
   bool _navigated = false;
   String? _hostAddress;
   final TextEditingController _addressController = TextEditingController();
@@ -1641,11 +1642,16 @@ class _LobbyPageState extends State<LobbyPage> {
       return;
     }
     _navigated = true;
-    _bridge.stopSearch();
+    if (!_isHost) {
+      _bridge.stopSearch();
+    }
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder:
-            (_) => OnlineGamePage(mySide: _isHost ? Side.white : Side.black),
+            (_) =>
+                _spectator
+                    ? const SpectatorPage()
+                    : OnlineGamePage(mySide: _isHost ? Side.white : Side.black),
       ),
     );
   }
@@ -1664,8 +1670,9 @@ class _LobbyPageState extends State<LobbyPage> {
     });
   }
 
-  Future<void> _join() async {
+  Future<void> _join({bool spectator = false}) async {
     _isHost = false;
+    _spectator = spectator;
     await _bridge.startJoin();
     setState(() {
       _searching = true;
@@ -1679,7 +1686,7 @@ class _LobbyPageState extends State<LobbyPage> {
       return;
     }
     setState(() => _status = '${tr('connectingTo')} $address…');
-    _bridge.connectToAddress(address);
+    _bridge.connectToAddress(address, spectator: _spectator);
   }
 
   Future<void> _cancelSearch() async {
@@ -1747,9 +1754,20 @@ class _LobbyPageState extends State<LobbyPage> {
                 ),
                 const SizedBox(height: 12),
                 FilledButton.icon(
-                  onPressed: _join,
+                  onPressed: () => _join(),
                   icon: const Icon(Icons.search, size: 20),
                   label: Text(tr('joinGame')),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _surface2,
+                    foregroundColor: _ink,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => _join(spectator: true),
+                  icon: const Icon(Icons.visibility_outlined, size: 20),
+                  label: Text(tr('watchGame')),
                   style: FilledButton.styleFrom(
                     backgroundColor: _surface2,
                     foregroundColor: _ink,
@@ -1791,7 +1809,10 @@ class _LobbyPageState extends State<LobbyPage> {
                                               _status =
                                                   '${tr('connectingTo')} ${f.name}…',
                                         );
-                                        _bridge.connect(f.id);
+                                        _bridge.connect(
+                                          f.id,
+                                          spectator: _spectator,
+                                        );
                                       },
                                       child: Padding(
                                         padding: const EdgeInsets.all(12),
@@ -1945,6 +1966,146 @@ class _LobbyPageState extends State<LobbyPage> {
 /// The two-phone game screen: same board and rules as the local game, but
 /// only your own pieces move on your phone; every move travels to the
 /// other phone as the full move list, so the boards never drift apart.
+/// Watching a two-phone game from a third phone: the board is
+/// read-only and follows every move the host relays.
+class SpectatorPage extends StatefulWidget {
+  const SpectatorPage({super.key});
+
+  @override
+  State<SpectatorPage> createState() => _SpectatorPageState();
+}
+
+class _SpectatorPageState extends State<SpectatorPage> {
+  final LanBridge _bridge = LanBridge.instance;
+  StreamSubscription<LanEvent>? _sub;
+  LocalGame _game = LocalGame();
+  late final ChessboardController _controller;
+  bool _left = false;
+
+  GameData _data() => GameData(
+    fen: _game.position.fen,
+    lastMove: displayLastMove(_game.lastMove, _game.sans.lastOrNull),
+    playerSide: PlayerSide.none,
+    validMoves: const {},
+    sideToMove: _game.turn,
+    kingSquareInCheck:
+        _game.isCheck ? _game.position.board.kingOf(_game.turn) : null,
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = ChessboardController(game: _data());
+    _sub = _bridge.events.listen((event) {
+      if (!mounted) {
+        return;
+      }
+      if (event.type == 'payload' && event.text != null) {
+        final message = parseLanMessage(event.text!);
+        if (message is MovesMessage) {
+          setState(() {
+            _game = LocalGame.fromMoves(message.movesUci);
+            _controller.updatePosition(_data());
+          });
+          BoardSound.play('move');
+        } else if (message is RestartMessage) {
+          setState(() {
+            _game = LocalGame();
+            _controller.updatePosition(_data());
+          });
+        }
+      } else if (event.type == 'disconnected') {
+        setState(() => _left = true);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sub?.cancel();
+    _controller.dispose();
+    _bridge.stopAll();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final moves = _game.movesUci;
+    Map<Square, HighlightDetails> highlights = const {};
+    if (moves.isNotEmpty) {
+      final before = LocalGame.fromMoves(moves.sublist(0, moves.length - 1));
+      final squares = moveDisplaySquares(
+        before.position,
+        NormalMove.fromUci(moves.last),
+      );
+      highlights = opponentMoveHighlights(squares.kingTint, squares.rookTint);
+    }
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back, color: _ink),
+                  ),
+                  const Icon(Icons.visibility_outlined, color: _accent),
+                  const SizedBox(width: 8),
+                  Text(
+                    tr('watching'),
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (_left)
+              Text(
+                tr('connectionDropped'),
+                style: const TextStyle(color: _accent, fontSize: 15),
+              ),
+            const Spacer(),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final size = constraints.maxWidth;
+                return Chessboard(
+                  controller: _controller,
+                  size: size,
+                  orientation: Side.white,
+                  settings: ChessboardSettings(
+                    colorScheme: qualityTintScheme(opponentMoveColor),
+                    enablePremoves: false,
+                    drawShape: const DrawShapeOptions(enable: false),
+                    animationDuration: const Duration(milliseconds: 200),
+                  ),
+                  squareHighlights: highlights,
+                );
+              },
+            ),
+            const SizedBox(height: 12),
+            Text(
+              _game.sans.isEmpty ? '' : _game.sans.last,
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class OnlineGamePage extends StatefulWidget {
   const OnlineGamePage({super.key, required this.mySide, this.debugMoves});
 

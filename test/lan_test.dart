@@ -50,6 +50,27 @@ void main() {
     expect(payload.text, 'moves:e2e4,e7e5');
   });
 
+  test('spectator receives relayed moves', () async {
+    final host = LanBridge();
+    final guest = LanBridge();
+    final spectator = LanBridge();
+    addTearDown(() async {
+      await host.stopAll();
+      await guest.stopAll();
+      await spectator.stopAll();
+    });
+    final watched = spectator.events
+        .firstWhere((e) => e.type == 'payload')
+        .timeout(const Duration(seconds: 5));
+    await host.startHost('Host (White)');
+    await guest.connectToAddress('127.0.0.1');
+    await spectator.connectToAddress('127.0.0.1', spectator: true);
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    await guest.send(const MovesMessage(['e2e4']));
+    final payload = await watched;
+    expect(payload.text, 'moves:e2e4');
+  });
+
   test('beacon payload parses', () {
     expect(parseBeacon('chesskhalid|Beacon Host|47474'), (
       'Beacon Host',

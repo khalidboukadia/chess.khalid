@@ -101,6 +101,8 @@ class LanBridge {
   bool _listening = false;
 
   ServerSocket? _server;
+  final List<Socket> _spectators = [];
+  String? _lastMovesText;
   RawDatagramSocket? _beacon;
   Timer? _beaconTimer;
   Socket? _socket;
@@ -156,18 +158,72 @@ class LanBridge {
     } on SocketException {
       _server = await ServerSocket.bind(InternetAddress.anyIPv4, 0);
     }
-    _server!.listen((client) {
-      if (_socket != null) {
-        client.destroy();
-        return;
-      }
-      _wireSocket(client);
-      _events.add(const LanEvent('connected'));
-      // One guest only: stop taking connections and advertising.
-      stopSearch();
-    });
+    _server!.listen(_acceptClient);
     await _nsdCall('register', {'name': name, 'port': _server!.port});
     runZonedGuarded(() => _startBeacon(name, _server!.port), (_, _) {});
+  }
+
+  /// A connecting phone first says who it is: the Black player,
+  /// or a spectator who only watches. Spectators keep arriving
+  /// during the game, so the host keeps advertising.
+  void _acceptClient(Socket client) {
+    client.setOption(SocketOption.tcpNoDelay, true);
+    var greeted = false;
+    client
+        .cast<List<int>>()
+        .transform(utf8.decoder)
+        .transform(const LineSplitter())
+        .listen(
+          (line) {
+            if (!greeted) {
+              greeted = true;
+              if (line == 'hello:spectator') {
+                _spectators.add(client);
+                final moves = _lastMovesText;
+                if (moves != null) {
+                  client.writeln(moves);
+                }
+                return;
+              }
+              if (_socket != null) {
+                client.destroy();
+                return;
+              }
+              _socket = client;
+              _events.add(const LanEvent('connected'));
+              return;
+            }
+            if (identical(client, _socket) && line.isNotEmpty) {
+              if (line.startsWith('moves:')) {
+                _lastMovesText = line;
+              }
+              _relayToSpectators(line);
+              _events.add(LanEvent('payload', text: line));
+            }
+          },
+          onDone: () {
+            _spectators.remove(client);
+            if (identical(client, _socket)) {
+              _socketGone();
+            }
+          },
+          onError: (_) {
+            _spectators.remove(client);
+            if (identical(client, _socket)) {
+              _socketGone();
+            }
+          },
+        );
+  }
+
+  void _relayToSpectators(String line) {
+    for (final spectator in List<Socket>.of(_spectators)) {
+      try {
+        spectator.writeln(line);
+      } catch (_) {
+        _spectators.remove(spectator);
+      }
+    }
   }
 
   /// Looks for hosted games on the LAN.
@@ -179,21 +235,28 @@ class LanBridge {
   }
 
   /// Connects to a discovered host by its advertised name.
-  Future<void> connect(String id) async {
+  Future<void> connect(String id, {bool spectator = false}) async {
     final target = _hosts[id];
     if (target == null) {
       _events.add(const LanEvent('disconnected'));
       return;
     }
-    await _connectTo(target.host, target.port);
+    await _connectTo(target.host, target.port, spectator: spectator);
   }
 
   /// Connects to a host address typed by hand.
-  Future<void> connectToAddress(String address) async {
-    await _connectTo(address.trim(), lanPort);
+  Future<void> connectToAddress(
+    String address, {
+    bool spectator = false,
+  }) async {
+    await _connectTo(address.trim(), lanPort, spectator: spectator);
   }
 
-  Future<void> _connectTo(String host, int port) async {
+  Future<void> _connectTo(
+    String host,
+    int port, {
+    bool spectator = false,
+  }) async {
     try {
       final socket = await Socket.connect(
         host,
@@ -201,6 +264,8 @@ class LanBridge {
         timeout: const Duration(seconds: 5),
       );
       _wireSocket(socket);
+      socket.writeln(spectator ? 'hello:spectator' : 'hello:player');
+      await socket.flush();
       _events.add(const LanEvent('connected'));
       await stopSearch();
     } on SocketException {
@@ -241,6 +306,10 @@ class LanBridge {
       RestartMessage() => 'restart',
       ByeMessage() => 'bye',
     };
+    if (text.startsWith('moves:')) {
+      _lastMovesText = text;
+    }
+    _relayToSpectators(text);
     try {
       _socket?.writeln(text);
       await _socket?.flush();
@@ -380,6 +449,11 @@ class LanBridge {
 
   /// Stops everything and drops the connection.
   Future<void> stopAll() async {
+    for (final spectator in List<Socket>.of(_spectators)) {
+      spectator.destroy();
+    }
+    _spectators.clear();
+    _lastMovesText = null;
     await stopSearch();
     await _socketSub?.cancel();
     _socketSub = null;
