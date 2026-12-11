@@ -23,7 +23,7 @@ void main() {
       sans: sans,
       ucis: ucis,
       evals: evals,
-      isBook: (_, __) => false,
+      isBook: (a, b) => false,
     );
     for (final lang in [AppLang.en, AppLang.ar]) {
       langNotifier.value = lang;
