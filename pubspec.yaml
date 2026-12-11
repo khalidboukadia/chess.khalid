@@ -41,6 +41,7 @@ flutter:
     - assets/flair/
     - assets/journey/
     - assets/journey_medium/
+    - assets/journey_hard/
   fonts:
     - family: Alphazet
       fonts:

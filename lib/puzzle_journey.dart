@@ -28,7 +28,7 @@ import 'storage.dart';
 enum PuzzleBand {
   easy(0, 'badge_easy', 'easy', '< 1000', 'assets/journey'),
   medium(1000, 'badge_medium', 'medium', '> 1000', 'assets/journey_medium'),
-  hard(1400, 'badge_hard', 'hard', '> 1400', 'assets/journey');
+  hard(1400, 'badge_hard', 'hard', '> 1400', 'assets/journey_hard');
 
   const PuzzleBand(
     this.minRating,
@@ -275,7 +275,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       'twig',
       'wood_bg',
       'cube_current',
-      if (widget.band == PuzzleBand.medium) ...['coins', 'gem', 'scepter_blue'],
+      if (widget.band != PuzzleBand.easy) ...['coins', 'gem', 'scepter_blue'],
     ];
     // Decode each sprite near its display size (2x for sharpness)
     // so the map holds little texture memory on a low-end phone.
@@ -596,7 +596,7 @@ class _JourneyPainter extends CustomPainter {
   /// it all and will send a bitmap print (2026-12-11).
   final Map<String, ui.Image> art;
   final PuzzleBand band;
-  bool get _medium => band == PuzzleBand.medium;
+  bool get _medium => band != PuzzleBand.easy;
 
   // Canvas y grows downward; geometry y grows upward from the bottom.
   double _cy(double yFromBottom, Size size) => size.height - yFromBottom;
@@ -785,25 +785,25 @@ class _JourneyPainter extends CustomPainter {
         canvas,
         'tree_dark',
         Offset(size.width * 0.80, yAt(3, -6)),
-        width: 118,
+        width: band == PuzzleBand.hard ? 104 : 118,
       );
       _sprite(
         canvas,
         'knight_light',
         Offset(size.width * 0.17, yAt(9, 0)),
-        width: 132,
+        width: band == PuzzleBand.hard ? 150 : 132,
       );
       _sprite(
         canvas,
         'knight_dark',
         Offset(size.width * 0.80, yAt(15, 0)),
-        width: 138,
+        width: band == PuzzleBand.hard ? 128 : 138,
       );
       _sprite(
         canvas,
         'tree_light',
         Offset(size.width * 0.30, yAt(17, -8)),
-        width: 210,
+        width: band == PuzzleBand.hard ? 92 : 210,
         rotation: 0.0,
       );
       _sprite(
@@ -841,8 +841,8 @@ class _JourneyPainter extends CustomPainter {
         canvas,
         'scepter_blue',
         Offset(size.width * 0.72, yAt(0, 118)),
-        width: 190,
-        rotation: 0.5,
+        width: band == PuzzleBand.hard ? 150 : 190,
+        rotation: band == PuzzleBand.hard ? 0 : 0.5,
       );
     }
   }
