@@ -150,6 +150,20 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
     final solved = await SolvedPuzzles.loadSolved();
     if (mounted) {
       setState(() => _solved = solved);
+      // Smooth climb to the newly unlocked level.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!_scroll.hasClients) {
+          return;
+        }
+        final width = MediaQuery.sizeOf(context).width;
+        final nodeY = JourneyGeometry.nodeCenter(_current, width).dy;
+        final target = nodeY - _scroll.position.viewportDimension * 0.35;
+        _scroll.animateTo(
+          target.clamp(0.0, _scroll.position.maxScrollExtent),
+          duration: const Duration(milliseconds: 700),
+          curve: Curves.easeOutCubic,
+        );
+      });
     }
   }
 
@@ -169,18 +183,25 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
                 return SingleChildScrollView(
                   controller: _scroll,
                   reverse: true,
+                  // Light, smooth climb: bouncing physics and a
+                  // cache band so flings never wait on layout.
+                  physics: const BouncingScrollPhysics(
+                    parent: AlwaysScrollableScrollPhysics(),
+                  ),
                   child: SizedBox(
                     width: width,
                     height: JourneyGeometry.contentHeight,
                     child: Stack(
                       children: [
                         Positioned.fill(
-                          child: CustomPaint(
-                            painter: _JourneyPainter(
-                              levels: levels,
-                              solved: _solved,
-                              current: _current,
-                              art: _art,
+                          child: RepaintBoundary(
+                            child: CustomPaint(
+                              painter: _JourneyPainter(
+                                levels: levels,
+                                solved: _solved,
+                                current: _current,
+                                art: _art,
+                              ),
                             ),
                           ),
                         ),
