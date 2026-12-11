@@ -26,9 +26,9 @@ import 'storage.dart';
 /// owner's wood, gold and diamond badges. The plaque on each badge
 /// carries the Elo needed for its puzzles.
 enum PuzzleBand {
-  easy(0, 'badge_easy', 'easy', 'Elo < 1000'),
-  medium(1000, 'badge_medium', 'medium', 'Elo > 1000'),
-  hard(1400, 'badge_hard', 'hard', 'Elo > 1400');
+  easy(0, 'badge_easy', 'easy', '< 1000'),
+  medium(1000, 'badge_medium', 'medium', '> 1000'),
+  hard(1400, 'badge_hard', 'hard', '> 1400');
 
   const PuzzleBand(this.minRating, this.badge, this.labelKey, this.elo);
 
@@ -138,70 +138,42 @@ class _BadgeChoice extends StatelessWidget {
               builder: (_) => PuzzleJourneyPage(band: band),
             ),
           ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF161B19),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFF232B27)),
-        ),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              alignment: Alignment.topCenter,
-              children: [
-                Image.asset(
-                  'assets/journey/${band.badge}.png',
-                  width: 100,
-                  filterQuality: FilterQuality.medium,
-                ),
-                // The Elo, written inside the badge plaque in the
-                // app's own Alphazet, sized to stay in its frame.
-                Positioned(
-                  top: 6,
-                  child: SizedBox(
-                    width: 54,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        band.elo,
-                        textDirection: TextDirection.ltr,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontFamily: 'Alphazet',
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
-                          shadows: [
-                            Shadow(color: Colors.black54, blurRadius: 3),
-                          ],
-                        ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Stack(
+            alignment: Alignment.topCenter,
+            children: [
+              Image.asset(
+                'assets/journey/${band.badge}.png',
+                width: 100,
+                filterQuality: FilterQuality.medium,
+              ),
+              // The Elo, written inside the badge plaque in the
+              // app's own Alphazet, sized to stay in its frame.
+              Positioned(
+                top: 6,
+                child: SizedBox(
+                  width: 54,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      band.elo,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontFamily: 'Alphazet',
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w600,
+                        shadows: [Shadow(color: Colors.black54, blurRadius: 3)],
                       ),
                     ),
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              tr(band.labelKey),
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
               ),
-            ),
-            const SizedBox(height: 6),
-            Container(
-              width: 26,
-              height: 3,
-              decoration: BoxDecoration(
-                color: const Color(0xFF35E07E),
-                borderRadius: BorderRadius.circular(999),
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }
