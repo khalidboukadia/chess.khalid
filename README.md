@@ -4,6 +4,21 @@ A chess app for Android, in English and Arabic (full right-to-left).
 
 **Download:** [latest phone build](https://github.com/khalidboukadia/chess.khalid/releases/tag/phone-build)
 
+
+## Screenshots
+
+| Home | Difficulty | Easy journey |
+| --- | --- | --- |
+| ![Home](docs/screenshots/home.jpg) | ![Difficulty](docs/screenshots/difficulty.jpg) | ![Easy](docs/screenshots/easy.jpg) |
+
+| Medium journey | Hard journey | Puzzle |
+| --- | --- | --- |
+| ![Medium](docs/screenshots/medium.jpg) | ![Hard](docs/screenshots/hard.jpg) | ![Puzzle](docs/screenshots/puzzle.jpg) |
+
+| Local game | Analysis |
+| --- | --- |
+| ![Game](docs/screenshots/game.jpg) | ![Analysis](docs/screenshots/analysis.jpg) |
+
 ## Modes
 
 - **Local Chess** — two players on one phone, pieces facing each player.
