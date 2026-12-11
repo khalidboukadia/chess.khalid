@@ -42,23 +42,6 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
   );
   int? _hopFrom;
 
-  double get _hopT => Curves.easeInOut.transform(_hop.value);
-
-  /// Pawn position in geometry coordinates while hopping.
-  Offset? _pawnHopCenter(double width) {
-    final from = _hopFrom;
-    if (from == null || !_hop.isAnimating) {
-      return null;
-    }
-    final a = JourneyGeometry.nodeCenter(from, width);
-    final b = JourneyGeometry.nodeCenter(_current, width);
-    final t = _hopT;
-    final pos = Offset.lerp(a, b, t)!;
-    // Leap arc: rises mid-hop, lands exactly on the next cube.
-    final lift = 52 * (1 - (2 * t - 1) * (2 * t - 1));
-    return Offset(pos.dx, pos.dy + lift);
-  }
-
   List<Puzzle>? _levels;
   Set<String> _solved = {};
   Map<String, ui.Image> _art = {};
@@ -249,7 +232,10 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
                                       solved: _solved,
                                       current: _current,
                                       art: _art,
-                                      pawnCenter: _pawnHopCenter(width),
+                                      hopFrom:
+                                          _hop.isAnimating ? _hopFrom : null,
+                                      hopT:
+                                          _hop.isAnimating ? _hop.value : null,
                                     ),
                                   ),
                             ),
@@ -383,16 +369,18 @@ class _JourneyPainter extends CustomPainter {
     required this.solved,
     required this.current,
     required this.art,
-    this.pawnCenter,
+    this.hopFrom,
+    this.hopT,
   });
 
   final List<Puzzle> levels;
   final Set<String> solved;
   final int current;
 
-  /// Geometry position of the pawn while it hops to the next
-  /// level; null when it stands on the current cube.
-  final Offset? pawnCenter;
+  /// Level the pawn is hopping from, and hop progress 0..1;
+  /// both null when the pawn stands on the current cube.
+  final int? hopFrom;
+  final double? hopT;
 
   /// The owner's segment cutouts (knights, cubes, pawn, check),
   /// background-removed. No code-drawn scenery: the owner removed
@@ -568,10 +556,13 @@ class _JourneyPainter extends CustomPainter {
       return;
     }
     final done = solved.contains(levels[index].id);
+    // The cube the pawn just left turns green while it hops,
+    // not before: it starts as its normal square and transforms.
+    final transforming = index == hopFrom && hopT != null;
     // The path alternates one normal cube, one white-topped
     // cube, as in the reference; completed levels are green.
     final image =
-        art[done
+        art[done && !transforming
             ? 'cube_green'
             : index.isOdd
             ? 'cube_current'
@@ -596,6 +587,24 @@ class _JourneyPainter extends CustomPainter {
       Rect.fromLTWH(cx - width / 2, topY - height * 0.30, width, height),
       Paint()..filterQuality = FilterQuality.medium,
     );
+    if (transforming) {
+      final green = art['cube_green'];
+      if (green != null) {
+        final t = ((hopT! - 0.25) / 0.5).clamp(0.0, 1.0);
+        final eased = t * t * (3 - 2 * t);
+        final pop = 1 + 0.09 * (1 - (2 * eased - 1) * (2 * eased - 1));
+        final gw = width * pop;
+        final gh = gw * green.height / green.width;
+        canvas.drawImageRect(
+          green,
+          Rect.fromLTWH(0, 0, green.width.toDouble(), green.height.toDouble()),
+          Rect.fromLTWH(cx - gw / 2, topY - gh * 0.30, gw, gh),
+          Paint()
+            ..filterQuality = FilterQuality.medium
+            ..color = Colors.white.withValues(alpha: eased),
+        );
+      }
+    }
     if (!done && index != current) {
       // 2.5D number: the disc and digits lie flattened on the
       // isometric top face, as in the reference.
@@ -629,20 +638,66 @@ class _JourneyPainter extends CustomPainter {
   }
 
   void _pawnMarker(Canvas canvas, Size size) {
-    final node = pawnCenter ?? JourneyGeometry.nodeCenter(current, size.width);
-    final cx = node.dx;
-    final baseY = _cy(node.dy, size) + 6;
-    // White pawn figure: the owner's cutout.
     final pawn = art['pawn'];
     if (pawn == null) {
       return;
     }
+    final target = JourneyGeometry.nodeCenter(current, size.width);
+    var ground = target;
+    var lift = 0.0;
+    var squashX = 1.0;
+    var squashY = 1.0;
+    final from = hopFrom;
+    final t = hopT;
+    if (from != null && t != null) {
+      // Physics hop: crouch, launch, gravity arc, land with a
+      // squash and settle, like a real piece hopping squares.
+      final a = JourneyGeometry.nodeCenter(from, size.width);
+      if (t < 0.16) {
+        // Anticipation crouch on the solved cube.
+        final k = t / 0.16;
+        ground = a;
+        squashY = 1 - 0.18 * k;
+        squashX = 1 + 0.10 * k;
+      } else if (t < 0.84) {
+        // Flight: horizontal ease, vertical gravity parabola.
+        final k = (t - 0.16) / 0.68;
+        final eased = k * k * (3 - 2 * k);
+        ground = Offset.lerp(a, target, eased)!;
+        lift = 58 * 4 * k * (1 - k);
+        final stretch = 1 + 0.10 * (1 - (2 * k - 1).abs());
+        squashY = stretch;
+        squashX = 2 - stretch;
+      } else {
+        // Landing squash and settle on the next cube.
+        final k = (t - 0.84) / 0.16;
+        final bounce = (1 - k) * (1 - k);
+        ground = target;
+        squashY = 1 - 0.20 * bounce;
+        squashX = 1 + 0.12 * bounce;
+      }
+    }
+    final cx = ground.dx;
+    final groundY = _cy(ground.dy, size) + 6;
+    // Contact shadow: tight and dark on the cube, smaller and
+    // fainter the higher the pawn flies.
+    final shadowScale = (1 - lift / 130).clamp(0.45, 1.0);
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, groundY + 2),
+        width: 46 * shadowScale,
+        height: 13 * shadowScale,
+      ),
+      Paint()..color = Colors.black.withValues(alpha: 0.38 * shadowScale),
+    );
     const height = 70.0;
     final width = height * pawn.width / pawn.height;
+    final w = width * squashX;
+    final h = height * squashY;
     canvas.drawImageRect(
       pawn,
       Rect.fromLTWH(0, 0, pawn.width.toDouble(), pawn.height.toDouble()),
-      Rect.fromLTWH(cx - width / 2, baseY - height + 6, width, height),
+      Rect.fromLTWH(cx - w / 2, groundY - lift - h + 6, w, h),
       Paint()..filterQuality = FilterQuality.medium,
     );
   }
@@ -652,5 +707,6 @@ class _JourneyPainter extends CustomPainter {
       oldDelegate.solved != solved ||
       oldDelegate.current != current ||
       oldDelegate.art != art ||
-      oldDelegate.pawnCenter != pawnCenter;
+      oldDelegate.hopFrom != hopFrom ||
+      oldDelegate.hopT != hopT;
 }
