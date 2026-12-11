@@ -475,21 +475,18 @@ class _JourneyPainter extends CustomPainter {
     final cx = node.dx;
     final topY = _cy(node.dy, size);
     final done = solved.contains(levels[index].id);
-    // The current level is the owner's white-topped cube, the
-    // pawn standing on its white square, as in the reference.
+    // The path alternates one normal cube, one white-topped
+    // cube, as in the reference; completed levels are green.
     final image =
-        art[index == current
-            ? 'cube_current'
-            : done
+        art[done
             ? 'cube_green'
+            : index.isOdd
+            ? 'cube_current'
             : 'cube_wood'];
     if (image == null) {
       return;
     }
-    // The white square on the current cube must stay visible
-    // around the pawn base, as in the reference, so that cube is
-    // drawn larger than the numbered ones.
-    final width = index == current ? 84.0 : 64.0;
+    const width = 64.0;
     final height = width * image.height / image.width;
     // Shadow, then the cube with its top panel centred on the node.
     canvas.drawOval(
@@ -537,7 +534,7 @@ class _JourneyPainter extends CustomPainter {
     if (pawn == null) {
       return;
     }
-    const height = 64.0;
+    const height = 70.0;
     final width = height * pawn.width / pawn.height;
     canvas.drawImageRect(
       pawn,
