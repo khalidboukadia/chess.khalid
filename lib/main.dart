@@ -1489,6 +1489,12 @@ class _HistoryPageState extends State<HistoryPage> {
     });
   }
 
+  Future<void> _deleteGame(int index) async {
+    final games = List<HistoryGame>.of(_games!)..removeAt(index);
+    setState(() => _games = games);
+    await GameHistory.saveAll(games);
+  }
+
   Future<void> _toggleSaved(int index) async {
     final games = List<HistoryGame>.of(_games!);
     games[index] = games[index].copyWith(saved: !games[index].saved);
@@ -2382,10 +2388,10 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         } else {
           _blackMs -= 200;
         }
-        // A tick every second through the last minute of my clock
+        // A tick every second through the last ten seconds of my clock
         // (sound file to be swapped for the owner's pick).
         final myMs = _mySide == Side.white ? _whiteMs : _blackMs;
-        if (_game.turn == _mySide && myMs <= 60000 && myMs > 0) {
+        if (_game.turn == _mySide && myMs <= 10000 && myMs > 0) {
           final second = myMs ~/ 1000;
           if (second != _lastTickSecond) {
             _lastTickSecond = second;
@@ -2869,16 +2875,31 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                         : const Color(0xFF262421),
                 borderRadius: BorderRadius.circular(4),
               ),
-              child: Text(
-                _clockText(side == Side.white ? _whiteMs : _blackMs),
-                style: TextStyle(
-                  color:
-                      (side == Side.white ? _whiteMs : _blackMs) <= 60000
-                          ? const Color(0xFFFFCDD2)
-                          : _ink,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              child: Transform.scale(
+                // Short heartbeat pulse in the last minute.
+                scale:
+                    isTurn &&
+                            (side == Side.white ? _whiteMs : _blackMs) <= 60000
+                        ? 1 +
+                            0.07 *
+                                (1 -
+                                    ((side == Side.white
+                                                ? _whiteMs
+                                                : _blackMs) %
+                                            1000) /
+                                        1000)
+                        : 1,
+                child: Text(
+                  _clockText(side == Side.white ? _whiteMs : _blackMs),
+                  style: TextStyle(
+                    color:
+                        (side == Side.white ? _whiteMs : _blackMs) <= 60000
+                            ? const Color(0xFFFF5252)
+                            : _ink,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
                 ),
               ),
             ),

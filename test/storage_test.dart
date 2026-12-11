@@ -24,7 +24,7 @@ void main() {
     });
   });
 
-  test('history keeps at most 20, deleting two oldest at the cap', () {
+  test('history keeps 10, permanent saves exempt, cap grows by 5', () {
     HistoryGame game(int n, {bool saved = false}) => HistoryGame(
       mode: 'local',
       result: 'white',
@@ -32,16 +32,18 @@ void main() {
       playedAt: DateTime(2026, 12, n),
       saved: saved,
     );
-    // Newest first: 20 games -> two oldest (last two) deleted.
-    final twenty = [for (var i = 20; i >= 1; i--) game(i)];
-    final trimmed = GameHistory.trimHistory(twenty);
-    expect(trimmed.length, 18);
+    final ten = [for (var i = 10; i >= 1; i--) game(i)];
+    final trimmed = GameHistory.trimHistory(ten);
+    expect(trimmed.length, 8);
     expect(trimmed.last.playedAt.day, 3);
-    expect(GameHistory.trimHistory(twenty.sublist(0, 19)).length, 19);
-    // Permanently saved games are never deleted.
-    final withSaved = [for (var i = 20; i >= 1; i--) game(i, saved: i == 1)];
+    expect(GameHistory.trimHistory(ten.sublist(0, 9)).length, 9);
+    // Oldest is permanently saved: it survives, others go.
+    final withSaved = [for (var i = 10; i >= 1; i--) game(i, saved: i == 1)];
     final kept = GameHistory.trimHistory(withSaved);
-    expect(kept.length, 18);
+    expect(kept.length, 8);
     expect(kept.any((g) => g.playedAt.day == 1 && g.saved), isTrue);
+    // Ten permanent saves: cap grows to 15, nothing deleted yet.
+    final allSaved = [for (var i = 10; i >= 1; i--) game(i, saved: true)];
+    expect(GameHistory.trimHistory(allSaved).length, 10);
   });
 }

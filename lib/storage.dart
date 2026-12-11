@@ -182,14 +182,17 @@ class HistoryGame {
   }
 }
 
-/// Finished-game history, newest first. The owner's rule: at most
-/// 20 games; when the count would reach 20, the two oldest are
-/// deleted, and so on every time it fills again. Permanently saved
-/// games are never deleted.
+/// Finished-game history, newest first. The owner's rule: 10
+/// games; at the cap the two oldest are deleted, except
+/// permanently saved games, which are never deleted (only by
+/// hand). If every game is permanently saved, the cap grows by
+/// 5 for each full ten of them.
 extension GameHistory on GameStorage {
   static List<HistoryGame> trimHistory(List<HistoryGame> games) {
     final list = List<HistoryGame>.of(games);
-    while (list.length >= 20) {
+    final permanent = list.where((g) => g.saved).length;
+    final cap = 10 + 5 * (permanent ~/ 10);
+    while (list.length >= cap) {
       var removed = 0;
       for (var i = list.length - 1; i >= 0 && removed < 2; i--) {
         if (!list[i].saved) {
