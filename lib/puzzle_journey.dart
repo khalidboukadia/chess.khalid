@@ -28,7 +28,33 @@ class PuzzleJourneyPage extends StatefulWidget {
   State<PuzzleJourneyPage> createState() => _PuzzleJourneyPageState();
 }
 
-class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
+class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
+    with SingleTickerProviderStateMixin {
+  /// Pawn hop to the next level after a solve, chess.com style:
+  /// the pawn leaps cube to cube and lands on the new level.
+  late final AnimationController _hop = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 950),
+  );
+  int? _hopFrom;
+
+  double get _hopT => Curves.easeInOut.transform(_hop.value);
+
+  /// Pawn position in geometry coordinates while hopping.
+  Offset? _pawnHopCenter(double width) {
+    final from = _hopFrom;
+    if (from == null || !_hop.isAnimating) {
+      return null;
+    }
+    final a = JourneyGeometry.nodeCenter(from, width);
+    final b = JourneyGeometry.nodeCenter(_current, width);
+    final t = _hopT;
+    final pos = Offset.lerp(a, b, t)!;
+    // Leap arc: rises mid-hop, lands exactly on the next cube.
+    final lift = 52 * (1 - (2 * t - 1) * (2 * t - 1));
+    return Offset(pos.dx, pos.dy + lift);
+  }
+
   List<Puzzle>? _levels;
   Set<String> _solved = {};
   Map<String, ui.Image> _art = {};
@@ -43,6 +69,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
 
   @override
   void dispose() {
+    _hop.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -139,6 +166,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
 
   Future<void> _openLevel(int index) async {
     final levels = _levels!;
+    final before = _current;
     if (index > _current) {
       return; // Locked until the levels before it are solved.
     }
@@ -150,7 +178,11 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
     final solved = await SolvedPuzzles.loadSolved();
     if (mounted) {
       setState(() => _solved = solved);
-      // Smooth climb to the newly unlocked level.
+      // The pawn hops to the next puzzle, then the page climbs.
+      if (_current > before) {
+        _hopFrom = before;
+        _hop.forward(from: 0);
+      }
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!_scroll.hasClients) {
           return;
@@ -195,13 +227,18 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
                       children: [
                         Positioned.fill(
                           child: RepaintBoundary(
-                            child: CustomPaint(
-                              painter: _JourneyPainter(
-                                levels: levels,
-                                solved: _solved,
-                                current: _current,
-                                art: _art,
-                              ),
+                            child: AnimatedBuilder(
+                              animation: _hop,
+                              builder:
+                                  (context, _) => CustomPaint(
+                                    painter: _JourneyPainter(
+                                      levels: levels,
+                                      solved: _solved,
+                                      current: _current,
+                                      art: _art,
+                                      pawnCenter: _pawnHopCenter(width),
+                                    ),
+                                  ),
                             ),
                           ),
                         ),
@@ -235,10 +272,18 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
   }
 
   Widget _avatarBubble(double width) {
-    final center = JourneyGeometry.nodeCenter(_current, width);
-    return Positioned(
-      left: center.dx - 22,
-      top: JourneyGeometry.contentHeight - center.dy - 124,
+    return AnimatedBuilder(
+      animation: _hop,
+      builder: (context, child) {
+        final center =
+            _pawnHopCenter(width) ??
+            JourneyGeometry.nodeCenter(_current, width);
+        return Positioned(
+          left: center.dx - 22,
+          top: JourneyGeometry.contentHeight - center.dy - 124,
+          child: child!,
+        );
+      },
       child: IgnorePointer(
         child: Image.asset(
           'assets/journey/avatar.png',
@@ -349,11 +394,16 @@ class _JourneyPainter extends CustomPainter {
     required this.solved,
     required this.current,
     required this.art,
+    this.pawnCenter,
   });
 
   final List<Puzzle> levels;
   final Set<String> solved;
   final int current;
+
+  /// Geometry position of the pawn while it hops to the next
+  /// level; null when it stands on the current cube.
+  final Offset? pawnCenter;
 
   /// The owner's segment cutouts (knights, cubes, pawn, check),
   /// background-removed. No code-drawn scenery: the owner removed
@@ -590,7 +640,7 @@ class _JourneyPainter extends CustomPainter {
   }
 
   void _pawnMarker(Canvas canvas, Size size) {
-    final node = JourneyGeometry.nodeCenter(current, size.width);
+    final node = pawnCenter ?? JourneyGeometry.nodeCenter(current, size.width);
     final cx = node.dx;
     final baseY = _cy(node.dy, size) + 6;
     // White pawn figure: the owner's cutout.
