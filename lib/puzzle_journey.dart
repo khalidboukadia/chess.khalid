@@ -22,7 +22,11 @@ import 'storage.dart';
 /// Later shapes for the other puzzle groups will sit beside this
 /// one; for now Puzzles opens straight onto this journey.
 class PuzzleJourneyPage extends StatefulWidget {
-  const PuzzleJourneyPage({super.key});
+  const PuzzleJourneyPage({super.key, this.debugHopFrom});
+
+  /// Test hook: play the pawn hop from this level on open, so the
+  /// animation can be recorded frame by frame.
+  final int? debugHopFrom;
 
   @override
   State<PuzzleJourneyPage> createState() => _PuzzleJourneyPageState();
@@ -136,6 +140,15 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       _solved = solved;
     });
     _scrollToCurrent();
+    final hopFrom = widget.debugHopFrom;
+    if (hopFrom != null) {
+      _hopFrom = hopFrom;
+      Future<void>.delayed(const Duration(milliseconds: 1200), () {
+        if (mounted) {
+          _hop.forward(from: 0);
+        }
+      });
+    }
   }
 
   int get _current {
