@@ -135,6 +135,18 @@ String localStatus(LocalGame game) {
 }
 
 /// A level's name in the current language.
+void _recordHistory(String mode, Side? winner, List<String> moves) {
+  GameHistory.recordGame(
+    HistoryGame(
+      mode: mode,
+      result:
+          winner == null ? 'draw' : (winner == Side.white ? 'white' : 'black'),
+      movesUci: moves,
+      playedAt: DateTime.now(),
+    ),
+  );
+}
+
 String levelName(AiLevel level) => tr(switch (level) {
   AiLevel.easy => 'easy',
   AiLevel.medium => 'medium',
@@ -289,6 +301,23 @@ class _HomePageState extends State<HomePage> {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => const PuzzleDifficultyPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          _ListCard(
+                            leading: const Icon(
+                              Icons.history,
+                              color: _accent,
+                              size: 24,
+                            ),
+                            title: tr('history'),
+                            subtitle: tr('historySub'),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const HistoryPage(),
                                 ),
                               );
                             },
@@ -604,6 +633,7 @@ class _GamePageState extends State<GamePage> {
       return;
     }
     _resultArmed = true;
+    _recordHistory('local', _game.winner, _game.movesUci);
     _resultSerial++;
     _resultReady = false;
     _resultTimer?.cancel();
@@ -1435,6 +1465,105 @@ class _SettingsButton extends StatelessWidget {
   }
 }
 
+/// Finished games, newest first; tap one to analyse it.
+class HistoryPage extends StatelessWidget {
+  const HistoryPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.arrow_back, color: _ink),
+                  ),
+                  Text(
+                    tr('history'),
+                    style: const TextStyle(
+                      color: _ink,
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: FutureBuilder<List<HistoryGame>>(
+                future: GameHistory.loadHistory(),
+                builder: (context, snapshot) {
+                  final games = snapshot.data ?? const <HistoryGame>[];
+                  if (games.isEmpty) {
+                    return Center(
+                      child: Text(
+                        tr('noHistory'),
+                        style: TextStyle(
+                          color: _ink.withValues(alpha: 0.6),
+                          fontSize: 16,
+                        ),
+                      ),
+                    );
+                  }
+                  return ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: games.length,
+                    itemBuilder: (context, i) {
+                      final game = games[i];
+                      final mode = switch (game.mode) {
+                        'ai' => tr('playVsAi'),
+                        'online' => tr('twoPhones'),
+                        _ => tr('localChess'),
+                      };
+                      final result = switch (game.result) {
+                        'white' => tr('white'),
+                        'black' => tr('black'),
+                        _ => tr('draw'),
+                      };
+                      final date =
+                          '${game.playedAt.day}/${game.playedAt.month} '
+                          '${game.playedAt.hour.toString().padLeft(2, '0')}:'
+                          '${game.playedAt.minute.toString().padLeft(2, '0')}';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: _ListCard(
+                          leading: const Icon(
+                            Icons.emoji_events_outlined,
+                            color: _accent,
+                            size: 24,
+                          ),
+                          title: '$mode · $result',
+                          subtitle:
+                              '${game.movesUci.length} ${tr('moves')} · $date',
+                          onTap: () {
+                            Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder:
+                                    (_) =>
+                                        AnalysisPage(movesUci: game.movesUci),
+                              ),
+                            );
+                          },
+                        ),
+                      );
+                    },
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _TwoPhonesCard extends StatelessWidget {
   const _TwoPhonesCard({required this.onTap});
 
@@ -1921,6 +2050,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       return;
     }
     _resultArmed = true;
+    _recordHistory('online', _winner, _game.movesUci);
     _resultSerial++;
     _resultReady = false;
     _resultTimer?.cancel();
@@ -2752,6 +2882,7 @@ class _AiGamePageState extends State<AiGamePage> {
       return;
     }
     _resultArmed = true;
+    _recordHistory('ai', _winner, _game.movesUci);
     _resultSerial++;
     _resultReady = false;
     _resultTimer?.cancel();

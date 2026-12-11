@@ -180,6 +180,13 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "loadSolved" -> result.success(prefs.getString("solved_puzzles", null))
+                    "saveHistory" -> {
+                        prefs.edit()
+                            .putString("game_history", call.arguments as? String)
+                            .apply()
+                        result.success(null)
+                    }
+                    "loadHistory" -> result.success(prefs.getString("game_history", null))
                     else -> result.notImplemented()
                 }
             }

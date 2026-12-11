@@ -128,3 +128,87 @@ extension SolvedPuzzles on GameStorage {
     }
   }
 }
+
+/// One finished game in the history: mode, result, moves, date.
+class HistoryGame {
+  const HistoryGame({
+    required this.mode,
+    required this.result,
+    required this.movesUci,
+    required this.playedAt,
+  });
+
+  /// 'local', 'ai' or 'online'.
+  final String mode;
+
+  /// 'white', 'black' or 'draw'.
+  final String result;
+  final List<String> movesUci;
+  final DateTime playedAt;
+
+  Map<String, dynamic> toJson() => {
+    'mode': mode,
+    'result': result,
+    'moves': movesUci,
+    'at': playedAt.toIso8601String(),
+  };
+
+  static HistoryGame? fromJson(dynamic raw) {
+    try {
+      final map = raw as Map<String, dynamic>;
+      return HistoryGame(
+        mode: map['mode'] as String,
+        result: map['result'] as String,
+        movesUci: (map['moves'] as List<dynamic>).cast<String>(),
+        playedAt: DateTime.parse(map['at'] as String),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+/// Finished-game history, newest first. The owner's rule: at most
+/// 10 games; when the count would reach 10, the two oldest are
+/// deleted, and so on every time it fills again.
+extension GameHistory on GameStorage {
+  static List<HistoryGame> trimHistory(List<HistoryGame> games) {
+    var list = List<HistoryGame>.of(games);
+    while (list.length >= 10) {
+      list = list.sublist(0, list.length - 2);
+    }
+    return list;
+  }
+
+  static Future<List<HistoryGame>> loadHistory() async {
+    try {
+      final raw = await GameStorage._channel.invokeMethod<String>(
+        'loadHistory',
+      );
+      if (raw == null || raw.isEmpty) {
+        return const [];
+      }
+      return (jsonDecode(raw) as List<dynamic>)
+          .map(HistoryGame.fromJson)
+          .whereType<HistoryGame>()
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static Future<void> recordGame(HistoryGame game) async {
+    if (game.movesUci.isEmpty) {
+      return;
+    }
+    final games = trimHistory([game, ...await loadHistory()]);
+    try {
+      await GameStorage._channel.invokeMethod<void>(
+        'saveHistory',
+        jsonEncode(games.map((g) => g.toJson()).toList()),
+      );
+    } catch (_) {
+      // Storage unavailable.
+    }
+  }
+}
