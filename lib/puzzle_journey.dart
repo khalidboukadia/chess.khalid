@@ -14,9 +14,10 @@ import 'storage.dart';
 /// levels on a winding isometric wooden path. Completed levels are
 /// green cubes with a check, the current level carries the pawn and
 /// avatar bubble under a green glow, upcoming levels are numbered
-/// wood cubes. Giant knight statues, bare trees and wood props
-/// decorate the dark wood-grain map, all drawn by code to match the
-/// reference composition (no chess.com assets are copied).
+/// wood cubes. Every visual asset comes from the owner's bitmap
+/// sprite sheet (2026-12-11): knights, cubes, pawn, glow, avatar,
+/// trees, twigs, puzzle piece, plank and arrow. Nothing is drawn
+/// by code except the level-number discs.
 ///
 /// Later shapes for the other puzzle groups will sit beside this
 /// one; for now Puzzles opens straight onto this journey.
@@ -53,7 +54,13 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
       'cube_wood',
       'cube_green',
       'pawn',
-      'check',
+      'glow',
+      'puzzle_piece',
+      'plank',
+      'arrow',
+      'tree_light',
+      'tree_dark',
+      'twig',
     ];
     final art = <String, ui.Image>{};
     for (final name in names) {
@@ -186,25 +193,13 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
   Widget _avatarBubble(double width) {
     final center = JourneyGeometry.nodeCenter(_current, width);
     return Positioned(
-      left: center.dx - 26,
-      top: JourneyGeometry.contentHeight - center.dy - 146,
+      left: center.dx - 27,
+      top: JourneyGeometry.contentHeight - center.dy - 152,
       child: IgnorePointer(
-        child: Column(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: Colors.white, width: 2),
-                image: const DecorationImage(
-                  image: AssetImage('assets/journey/avatar.png'),
-                  fit: BoxFit.cover,
-                ),
-              ),
-            ),
-            CustomPaint(size: const Size(16, 9), painter: _BubbleTailPainter()),
-          ],
+        child: Image.asset(
+          'assets/journey/avatar.png',
+          width: 54,
+          filterQuality: FilterQuality.medium,
         ),
       ),
     );
@@ -299,22 +294,6 @@ class JourneyGeometry {
   }
 }
 
-class _BubbleTailPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path =
-        Path()
-          ..moveTo(0, 0)
-          ..lineTo(size.width, 0)
-          ..lineTo(size.width / 2, size.height)
-          ..close();
-    canvas.drawPath(path, Paint()..color = Colors.white);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
 class _JourneyPainter extends CustomPainter {
   _JourneyPainter({
     required this.levels,
@@ -355,29 +334,100 @@ class _JourneyPainter extends CustomPainter {
     );
   }
 
+  void _sprite(
+    Canvas canvas,
+    String name,
+    Offset center, {
+    required double width,
+    double rotation = 0,
+    bool flip = false,
+  }) {
+    final image = art[name];
+    if (image == null) {
+      return;
+    }
+    final height = width * image.height / image.width;
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    if (rotation != 0) {
+      canvas.rotate(rotation);
+    }
+    if (flip) {
+      canvas.scale(-1, 1);
+    }
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(-width / 2, -height / 2, width, height),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    canvas.restore();
+  }
+
   void _decor(Canvas canvas, Size size) {
-    // Giant knight statues from the owner's segments, alternating
-    // light/dark and sides as the path climbs. Bishops and the
-    // rest of the scenery wait for his bitmap print.
+    // Bare trees along both edges, alternating light and dark.
+    for (var i = 0; i < 14; i++) {
+      final yFromBottom = 420.0 + i * 600;
+      final left = i.isEven;
+      _sprite(
+        canvas,
+        left ? 'tree_light' : 'tree_dark',
+        Offset(left ? 34 : size.width - 34, _cy(yFromBottom, size)),
+        width: left ? 190 : 150,
+        flip: !left,
+      );
+    }
+    // Scattered twigs.
+    final random = math.Random(7);
+    for (var i = 0; i < 26; i++) {
+      _sprite(
+        canvas,
+        'twig',
+        Offset(
+          30 + random.nextDouble() * (size.width - 60),
+          random.nextDouble() * size.height,
+        ),
+        width: 44 + random.nextDouble() * 26,
+        rotation: random.nextDouble() * 3.14,
+      );
+    }
+    // Giant knight statues alternating light/dark and sides.
     for (var i = 0; i < 8; i++) {
       final level = 7 + i * 13;
       final node = JourneyGeometry.nodeCenter(level, size.width);
       final left = i.isEven;
-      final knight = art[left ? 'knight_light' : 'knight_dark'];
-      if (knight == null) {
-        continue;
-      }
-      final ground = Offset(
-        left ? size.width * 0.15 : size.width * 0.85,
-        _cy(node.dy + 30, size),
+      _sprite(
+        canvas,
+        left ? 'knight_light' : 'knight_dark',
+        Offset(
+          left ? size.width * 0.15 : size.width * 0.85,
+          _cy(node.dy + 30, size) - 102,
+        ),
+        width: 126,
       );
-      const height = 205.0;
-      final width = height * knight.width / knight.height;
-      canvas.drawImageRect(
-        knight,
-        Rect.fromLTWH(0, 0, knight.width.toDouble(), knight.height.toDouble()),
-        Rect.fromLTWH(ground.dx - width / 2, ground.dy - height, width, height),
-        Paint()..filterQuality = FilterQuality.medium,
+    }
+    // Start props: puzzle piece and plank, arrow sign mid-path.
+    _sprite(
+      canvas,
+      'puzzle_piece',
+      Offset(size.width * 0.17, _cy(105, size)),
+      width: 200,
+    );
+    _sprite(
+      canvas,
+      'plank',
+      Offset(size.width * 0.85, _cy(80, size)),
+      width: 210,
+      rotation: -0.32,
+    );
+    for (var i = 0; i < 4; i++) {
+      final node = JourneyGeometry.nodeCenter(10 + i * 26, size.width);
+      _sprite(
+        canvas,
+        'arrow',
+        Offset(size.width / 2, _cy(node.dy, size)),
+        width: 76,
+        rotation: i.isEven ? 0 : 3.14,
       );
     }
   }
@@ -408,24 +458,7 @@ class _JourneyPainter extends CustomPainter {
       Rect.fromLTWH(cx - width / 2, topY - height * 0.30, width, height),
       Paint()..filterQuality = FilterQuality.medium,
     );
-    if (done) {
-      final check = art['check'];
-      if (check != null) {
-        const checkWidth = 46.0;
-        final checkHeight = checkWidth * check.height / check.width;
-        canvas.drawImageRect(
-          check,
-          Rect.fromLTWH(0, 0, check.width.toDouble(), check.height.toDouble()),
-          Rect.fromLTWH(
-            cx - checkWidth / 2,
-            topY - checkHeight / 2,
-            checkWidth,
-            checkHeight,
-          ),
-          Paint()..filterQuality = FilterQuality.medium,
-        );
-      }
-    } else {
+    if (!done) {
       canvas.drawCircle(
         Offset(cx, topY),
         15,
@@ -451,20 +484,8 @@ class _JourneyPainter extends CustomPainter {
     final node = JourneyGeometry.nodeCenter(current, size.width);
     final cx = node.dx;
     final baseY = _cy(node.dy, size) + 6;
-    // Green glow.
-    canvas.drawCircle(
-      Offset(cx, baseY - 26),
-      52,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            _accent.withValues(alpha: 0.5),
-            _accent.withValues(alpha: 0.0),
-          ],
-        ).createShader(
-          Rect.fromCircle(center: Offset(cx, baseY - 26), radius: 52),
-        ),
-    );
+    // Green glow from the bitmap sheet.
+    _sprite(canvas, 'glow', Offset(cx, baseY - 24), width: 112);
     // White pawn figure: the owner's cutout.
     final pawn = art['pawn'];
     if (pawn == null) {
