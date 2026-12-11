@@ -232,7 +232,11 @@ class _HomePageState extends State<HomePage> {
                         children: [
                           const Row(
                             mainAxisAlignment: MainAxisAlignment.end,
-                            children: [_LangToggleButton()],
+                            children: [
+                              _SettingsButton(),
+                              SizedBox(width: 10),
+                              _LangToggleButton(),
+                            ],
                           ),
                           const Spacer(),
                           Image.asset(
@@ -1363,6 +1367,69 @@ class _LangToggleButton extends StatelessWidget {
           color: _ink,
           colorBlendMode: BlendMode.srcIn,
         ),
+      ),
+    );
+  }
+}
+
+/// Settings gear beside the language toggle: developer credit
+/// and app version.
+class _SettingsButton extends StatelessWidget {
+  const _SettingsButton();
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        showDialog<void>(
+          context: context,
+          builder:
+              (context) => AlertDialog(
+                backgroundColor: _surface1,
+                title: Text(
+                  tr('settings'),
+                  style: const TextStyle(
+                    color: _ink,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${tr('developer')}: Khalid Boukadia',
+                      style: const TextStyle(color: _ink, fontSize: 16),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      '${tr('version')}: 2.0.0',
+                      style: const TextStyle(color: _ink, fontSize: 16),
+                    ),
+                  ],
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      tr('menu'),
+                      style: const TextStyle(color: _accent),
+                    ),
+                  ),
+                ],
+              ),
+        );
+      },
+      child: Container(
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          color: _surface1,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: _ink.withValues(alpha: 0.07)),
+        ),
+        alignment: Alignment.center,
+        child: const Icon(Icons.settings, color: _ink, size: 24),
       ),
     );
   }
