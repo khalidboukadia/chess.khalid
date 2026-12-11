@@ -261,7 +261,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
   }
 
   Future<void> _loadArt() async {
-    const names = [
+    final names = [
       'knight_light',
       'knight_dark',
       'cube_wood',
@@ -275,6 +275,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       'twig',
       'wood_bg',
       'cube_current',
+      if (widget.band == PuzzleBand.medium) ...['coins', 'gem', 'scepter_blue'],
     ];
     // Decode each sprite near its display size (2x for sharpness)
     // so the map holds little texture memory on a low-end phone.
@@ -292,6 +293,9 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       'tree_dark': 520,
       'twig': 160,
       'wood_bg': 720,
+      'coins': 200,
+      'gem': 120,
+      'scepter_blue': 500,
     };
     final art = <String, ui.Image>{};
     for (final name in names) {
@@ -435,6 +439,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
                                       solved: _solved,
                                       current: _current,
                                       art: _art,
+                                      band: widget.band,
                                       hopFrom:
                                           _hop.isAnimating ? _hopFrom : null,
                                       hopT:
@@ -572,6 +577,7 @@ class _JourneyPainter extends CustomPainter {
     required this.solved,
     required this.current,
     required this.art,
+    required this.band,
     this.hopFrom,
     this.hopT,
   });
@@ -589,6 +595,8 @@ class _JourneyPainter extends CustomPainter {
   /// background-removed. No code-drawn scenery: the owner removed
   /// it all and will send a bitmap print (2026-12-11).
   final Map<String, ui.Image> art;
+  final PuzzleBand band;
+  bool get _medium => band == PuzzleBand.medium;
 
   // Canvas y grows downward; geometry y grows upward from the bottom.
   double _cy(double yFromBottom, Size size) => size.height - yFromBottom;
@@ -679,6 +687,10 @@ class _JourneyPainter extends CustomPainter {
   }
 
   void _decor(Canvas canvas, Size size) {
+    if (_medium) {
+      _decorMedium(canvas, size);
+      return;
+    }
     // Bare trees along both edges, alternating light and dark.
     for (var i = 0; i < 10; i++) {
       final node = JourneyGeometry.nodeCenter(
@@ -751,6 +763,90 @@ class _JourneyPainter extends CustomPainter {
     }
   }
 
+  /// Medium (Champion) decor, composed from the owner's
+  /// reference: gold puzzle and trophy at the start, crowns
+  /// flanking the path, scepters and orbs, coins and a gem,
+  /// repeating every twenty levels up the map.
+  void _decorMedium(Canvas canvas, Size size) {
+    for (var block = 0; block < 5; block++) {
+      final base = block * 20;
+      double yAt(int level, double dy) {
+        final node = JourneyGeometry.nodeCenter(base + level, size.width);
+        return _cy(node.dy, size) + dy;
+      }
+
+      _sprite(
+        canvas,
+        'puzzle_piece',
+        Offset(size.width * 0.10, yAt(0, 66)),
+        width: 190,
+      );
+      _sprite(
+        canvas,
+        'tree_dark',
+        Offset(size.width * 0.80, yAt(3, -6)),
+        width: 118,
+      );
+      _sprite(
+        canvas,
+        'knight_light',
+        Offset(size.width * 0.17, yAt(9, 0)),
+        width: 132,
+      );
+      _sprite(
+        canvas,
+        'knight_dark',
+        Offset(size.width * 0.80, yAt(15, 0)),
+        width: 138,
+      );
+      _sprite(
+        canvas,
+        'tree_light',
+        Offset(size.width * 0.30, yAt(17, -8)),
+        width: 210,
+        rotation: 0.0,
+      );
+      _sprite(
+        canvas,
+        'arrow',
+        Offset(size.width * 0.15, yAt(18, -34)),
+        width: 66,
+      );
+      _sprite(
+        canvas,
+        'plank',
+        Offset(size.width * 0.88, yAt(0, 58)),
+        width: 92,
+      );
+      _sprite(
+        canvas,
+        'coins',
+        Offset(size.width * 0.12, yAt(7, 26)),
+        width: 52,
+      );
+      _sprite(canvas, 'gem', Offset(size.width * 0.27, yAt(7, 18)), width: 30);
+      _sprite(
+        canvas,
+        'twig',
+        Offset(size.width * 0.44, yAt(10, 30)),
+        width: 30,
+      );
+      _sprite(
+        canvas,
+        'coins',
+        Offset(size.width * 0.88, yAt(12, 42)),
+        width: 46,
+      );
+      _sprite(
+        canvas,
+        'scepter_blue',
+        Offset(size.width * 0.72, yAt(0, 118)),
+        width: 190,
+        rotation: 0.5,
+      );
+    }
+  }
+
   void _cube(Canvas canvas, Size size, int index) {
     final node = JourneyGeometry.nodeCenter(index, size.width);
     final cx = node.dx;
@@ -773,7 +869,7 @@ class _JourneyPainter extends CustomPainter {
     if (image == null) {
       return;
     }
-    const width = 64.0;
+    final width = _medium ? 56.0 : 64.0;
     final height = width * image.height / image.width;
     // Shadow, then the cube with its top panel centred on the node.
     canvas.drawOval(
@@ -816,7 +912,7 @@ class _JourneyPainter extends CustomPainter {
       canvas.scale(1, 0.96);
       // On the dark-topped square the disc is white with a black
       // number; on the cream square, black disc, white number.
-      final darkTop = index.isEven;
+      final darkTop = _medium ? false : index.isEven;
       canvas.drawCircle(
         Offset.zero,
         13,
@@ -893,7 +989,7 @@ class _JourneyPainter extends CustomPainter {
       ),
       Paint()..color = Colors.black.withValues(alpha: 0.38 * shadowScale),
     );
-    const height = 70.0;
+    final height = _medium ? 58.0 : 70.0;
     final width = height * pawn.width / pawn.height;
     final w = width * squashX;
     final h = height * squashY;
@@ -901,7 +997,12 @@ class _JourneyPainter extends CustomPainter {
       pawn,
       Rect.fromLTWH(0, 0, pawn.width.toDouble(), pawn.height.toDouble()),
       Rect.fromLTWH(cx - w / 2, groundY - lift - h + 6, w, h),
-      Paint()..filterQuality = FilterQuality.medium,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..colorFilter =
+            _medium
+                ? const ColorFilter.mode(Color(0xFF9BD67E), BlendMode.modulate)
+                : null,
     );
   }
 
