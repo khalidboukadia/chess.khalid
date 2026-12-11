@@ -504,9 +504,14 @@ class _JourneyPainter extends CustomPainter {
       Paint()..filterQuality = FilterQuality.medium,
     );
     if (!done && index != current) {
+      // 2.5D number: the disc and digits lie flattened on the
+      // isometric top face, as in the reference.
+      canvas.save();
+      canvas.translate(cx, topY);
+      canvas.scale(1, 0.72);
       canvas.drawCircle(
-        Offset(cx, topY),
-        11.5,
+        Offset.zero,
+        13,
         Paint()..color = const Color(0xFF191919),
       );
       final text = TextPainter(
@@ -514,14 +519,15 @@ class _JourneyPainter extends CustomPainter {
           text: '${index + 1}',
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 14,
+            fontSize: 15,
             fontWeight: FontWeight.w800,
             fontFamily: 'Alphazet',
           ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      text.paint(canvas, Offset(cx - text.width / 2, topY - text.height / 2));
+      text.paint(canvas, Offset(-text.width / 2, -text.height / 2));
+      canvas.restore();
     }
   }
 
