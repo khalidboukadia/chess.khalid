@@ -534,9 +534,14 @@ class _AnalysisPageState extends State<AnalysisPage> {
       const Color(0xFF4A90D9).withValues(alpha: 0.5),
     ];
     final shapes = <Shape>{};
+    var position = _positions[_index];
     for (var i = 0; i < line.length; i++) {
       final move = NormalMove.fromUci(line[i]);
-      shapes.add(Arrow(color: colors[i], orig: move.from, dest: move.to));
+      // Castling is encoded king-to-rook; the arrow must point
+      // where the king actually lands.
+      final dest = moveDisplaySquares(position, move).badge;
+      shapes.add(Arrow(color: colors[i], orig: move.from, dest: dest));
+      position = position.play(move);
     }
     return shapes;
   }
