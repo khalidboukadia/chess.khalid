@@ -299,6 +299,16 @@ class LanBridge {
     _events.add(const LanEvent('disconnected'));
   }
 
+  Future<void> sendRaw(String text) async {
+    _relayToSpectators(text);
+    try {
+      _socket?.writeln(text);
+      await _socket?.flush();
+    } catch (_) {
+      _socketGone();
+    }
+  }
+
   Future<void> send(LanMessage message) async {
     final text = switch (message) {
       MovesMessage(:final movesUci) => encodeMoves(movesUci),

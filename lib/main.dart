@@ -1597,6 +1597,7 @@ class _LobbyPageState extends State<LobbyPage> {
   bool _searching = false;
   bool _isHost = false;
   bool _spectator = false;
+  int _clockMinutes = 0;
   bool _navigated = false;
   String? _hostAddress;
   final TextEditingController _addressController = TextEditingController();
@@ -1742,6 +1743,24 @@ class _LobbyPageState extends State<LobbyPage> {
               ),
               const SizedBox(height: 20),
               if (!_searching) ...[
+                Wrap(
+                  spacing: 8,
+                  children: [
+                    for (final minutes in [0, 1, 3, 5, 10])
+                      ChoiceChip(
+                        label: Text(
+                          minutes == 0
+                              ? tr('noClock')
+                              : '$minutes ${tr('minutes')}',
+                        ),
+                        selected: _clockMinutes == minutes,
+                        onSelected: (_) {
+                          setState(() => _clockMinutes = minutes);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
                 FilledButton.icon(
                   onPressed: _host,
                   icon: const Icon(Icons.wifi_tethering, size: 20),
@@ -2107,7 +2126,15 @@ class _SpectatorPageState extends State<SpectatorPage> {
 }
 
 class OnlineGamePage extends StatefulWidget {
-  const OnlineGamePage({super.key, required this.mySide, this.debugMoves});
+  const OnlineGamePage({
+    super.key,
+    required this.mySide,
+    this.debugMoves,
+    this.clockMinutes = 0,
+  });
+
+  /// Minutes per player chosen by the host; 0 = no clock.
+  final int clockMinutes;
 
   /// Test hook: start from these moves.
   final List<String>? debugMoves;
@@ -2126,14 +2153,22 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   late final ChessboardController _controller;
   final ScrollController _historyController = ScrollController();
   Side? _resignedBy;
+  Side? _flaggedBy;
+  int _clockMs = 0;
+  int _whiteMs = 0;
+  int _blackMs = 0;
+  Timer? _clockTimer;
   bool _peerLeft = false;
   bool _resultDismissed = false;
 
   Side get _mySide => widget.mySide;
   Side get _peerSide => _mySide.opposite;
-  bool get _isOver => _game.isGameOver || _resignedBy != null;
+  bool get _isOver =>
+      _game.isGameOver || _resignedBy != null || _flaggedBy != null;
   Side? get _winner =>
-      _resignedBy != null ? _resignedBy!.opposite : _game.winner;
+      _flaggedBy != null
+          ? _flaggedBy!.opposite
+          : (_resignedBy != null ? _resignedBy!.opposite : _game.winner);
   String get _reason {
     if (_resignedBy != null) {
       return tr('resignation');
@@ -2151,6 +2186,11 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   void initState() {
     super.initState();
     _game = LocalGame.fromMoves(widget.debugMoves ?? const []);
+    if (widget.clockMinutes > 0) {
+      _setClock(widget.clockMinutes * 60 * 1000);
+      // Tell the guest and any spectators the time control.
+      _bridge.sendRaw('clock:${widget.clockMinutes}');
+    }
     _controller = ChessboardController(game: _buildGameData());
     _controller.addListener(_premoveSound);
     _sub = _bridge.events.listen(_onEvent);
@@ -2162,6 +2202,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   @override
   void dispose() {
     _resultTimer?.cancel();
+    _clockTimer?.cancel();
     _sub?.cancel();
     _controller.removeListener(_premoveSound);
     _controller.dispose();
@@ -2288,6 +2329,50 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     }
   }
 
+  void _setClock(int ms) {
+    _clockMs = ms;
+    _whiteMs = ms;
+    _blackMs = ms;
+    _clockTimer?.cancel();
+    _clockTimer = Timer.periodic(const Duration(milliseconds: 200), (_) {
+      if (!mounted || _isOver || _clockMs == 0) {
+        return;
+      }
+      setState(() {
+        if (_game.turn == Side.white) {
+          _whiteMs -= 200;
+        } else {
+          _blackMs -= 200;
+        }
+        final myMs = _mySide == Side.white ? _whiteMs : _blackMs;
+        if (!_lowTimeWarned && myMs <= 60000 && myMs > 0) {
+          _lowTimeWarned = true;
+          BoardSound.play('lowtime');
+        }
+        if (_whiteMs <= 0 || _blackMs <= 0) {
+          _flaggedBy = _whiteMs <= 0 ? Side.white : Side.black;
+          _armResultEffect();
+          BoardSound.play(
+            BoardSound.endSound(winner: _winner, perspective: _mySide),
+          );
+        }
+      });
+    });
+  }
+
+  String _clockText(int ms) {
+    final clamped = ms.clamp(0, 3599000);
+    final total = (clamped / 1000).ceil();
+    final base = '${total ~/ 60}:${(total % 60).toString().padLeft(2, '0')}';
+    // Lichess shows tenths in the last seconds.
+    if (clamped < 20000) {
+      return '$base.${(clamped % 1000) ~/ 100}';
+    }
+    return base;
+  }
+
+  bool _lowTimeWarned = false;
+
   void _onMove(Move move, {bool? viaDragAndDrop}) {
     _illegal.onMovePlayed();
     if (_isOver || _game.turn != _mySide) {
@@ -2303,6 +2388,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         _armResultEffect();
       }
       _bridge.send(MovesMessage(_game.movesUci));
+      if (_clockMs > 0) {
+        _bridge.sendRaw('times:$_whiteMs,$_blackMs');
+      }
     }
   }
 
@@ -2312,8 +2400,25 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     }
     switch (event.type) {
       case 'payload':
-        final message =
-            event.text == null ? null : parseLanMessage(event.text!);
+        final raw = event.text ?? '';
+        if (raw.startsWith('clock:')) {
+          final minutes = int.tryParse(raw.substring(6)) ?? 0;
+          if (minutes > 0) {
+            setState(() => _setClock(minutes * 60 * 1000));
+          }
+          return;
+        }
+        if (raw.startsWith('times:')) {
+          final parts = raw.substring(6).split(',');
+          if (parts.length == 2) {
+            setState(() {
+              _whiteMs = int.tryParse(parts[0]) ?? _whiteMs;
+              _blackMs = int.tryParse(parts[1]) ?? _blackMs;
+            });
+          }
+          return;
+        }
+        final message = parseLanMessage(raw);
         switch (message) {
           case MovesMessage(:final movesUci):
             if (!_sameMoves(movesUci, _game.movesUci)) {
@@ -2706,6 +2811,33 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             Text(
               _game.isCheck ? tr('checkSuffix') : tr('toMove'),
               style: const TextStyle(color: _accent, fontSize: 14),
+            ),
+          const Spacer(),
+          if (_clockMs > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: BoxDecoration(
+                // Lichess clock: dark box, red in the last minute
+                // for the player to move.
+                color:
+                    isTurn &&
+                            (side == Side.white ? _whiteMs : _blackMs) <= 60000
+                        ? const Color(0xFFB71C1C)
+                        : const Color(0xFF262421),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                _clockText(side == Side.white ? _whiteMs : _blackMs),
+                style: TextStyle(
+                  color:
+                      (side == Side.white ? _whiteMs : _blackMs) <= 60000
+                          ? const Color(0xFFFFCDD2)
+                          : _ink,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
             ),
         ],
       ),
