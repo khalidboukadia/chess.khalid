@@ -62,6 +62,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
       'tree_dark',
       'twig',
       'wood_bg',
+      'tile',
     ];
     final art = <String, ui.Image>{};
     for (final name in names) {
@@ -474,6 +475,12 @@ class _JourneyPainter extends CustomPainter {
     final cx = node.dx;
     final topY = _cy(node.dy, size);
     final done = solved.contains(levels[index].id);
+    if (index == current) {
+      // The pawn stands on a flat square tile, as in the
+      // reference, not on a full cube.
+      _sprite(canvas, 'tile', Offset(cx, topY), width: 68);
+      return;
+    }
     final image = art[done ? 'cube_green' : 'cube_wood'];
     if (image == null) {
       return;
@@ -531,7 +538,7 @@ class _JourneyPainter extends CustomPainter {
     canvas.drawImageRect(
       pawn,
       Rect.fromLTWH(0, 0, pawn.width.toDouble(), pawn.height.toDouble()),
-      Rect.fromLTWH(cx - width / 2, baseY - height + 4, width, height),
+      Rect.fromLTWH(cx - width / 2, baseY - height + 13, width, height),
       Paint()..filterQuality = FilterQuality.medium,
     );
   }
