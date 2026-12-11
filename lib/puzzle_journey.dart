@@ -257,7 +257,6 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
                         ),
                         for (var i = 0; i < levels.length; i++)
                           _nodeTapTarget(i, width),
-                        _avatarBubble(width),
                       ],
                     ),
                   ),
@@ -280,29 +279,6 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: () => _openLevel(index),
-      ),
-    );
-  }
-
-  Widget _avatarBubble(double width) {
-    return AnimatedBuilder(
-      animation: _hop,
-      builder: (context, child) {
-        final center =
-            _pawnHopCenter(width) ??
-            JourneyGeometry.nodeCenter(_current, width);
-        return Positioned(
-          left: center.dx - 22,
-          top: JourneyGeometry.contentHeight - center.dy - 124,
-          child: child!,
-        );
-      },
-      child: IgnorePointer(
-        child: Image.asset(
-          'assets/journey/avatar.png',
-          width: 44,
-          filterQuality: FilterQuality.medium,
-        ),
       ),
     );
   }
