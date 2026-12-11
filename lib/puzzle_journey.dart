@@ -542,16 +542,19 @@ class _JourneyPainter extends CustomPainter {
       canvas.save();
       canvas.translate(cx, topY - 3);
       canvas.scale(1, 0.96);
+      // On the dark-topped square the disc is white with a black
+      // number; on the cream square, black disc, white number.
+      final darkTop = index.isEven;
       canvas.drawCircle(
         Offset.zero,
         13,
-        Paint()..color = const Color(0xFF191919),
+        Paint()..color = darkTop ? Colors.white : const Color(0xFF191919),
       );
       final text = TextPainter(
         text: TextSpan(
           text: '${index + 1}',
           style: TextStyle(
-            color: Colors.white,
+            color: darkTop ? const Color(0xFF191919) : Colors.white,
             // Three digits shrink so 100 stays inside its disc.
             fontSize: index + 1 >= 100 ? 11.5 : 15,
             fontWeight: FontWeight.w800,
