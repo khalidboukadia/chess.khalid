@@ -550,6 +550,54 @@ class _SavedGameCard extends StatelessWidget {
 /// the bottom — while each side's pieces are turned to face their own
 /// player. Each end of the phone has that player's own bar, readable from
 /// their side, with undo and restart.
+
+/// One unified header chip used by every game top bar.
+class _HeaderChip extends StatelessWidget {
+  const _HeaderChip({
+    required this.icon,
+    required this.label,
+    this.onTap,
+    this.iconColor,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  final Color? iconColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final chip = Container(
+      height: 40,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      decoration: BoxDecoration(
+        color: _surface2,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _ink.withValues(alpha: 0.07)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18, color: iconColor ?? _ink),
+          const SizedBox(width: 7),
+          Text(
+            label,
+            style: const TextStyle(
+              color: _ink,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (onTap == null) {
+      return chip;
+    }
+    return GestureDetector(onTap: onTap, child: chip);
+  }
+}
+
 class GamePage extends StatefulWidget {
   const GamePage({super.key, this.resumeMoves});
 
@@ -905,16 +953,18 @@ class _GamePageState extends State<GamePage> {
   }
 
   Widget _header(BuildContext context) {
-    return Row(
-      children: [
-        TextButton.icon(
-          onPressed: _onMenuPressed,
-          icon: const Icon(Icons.arrow_back, size: 18),
-          label: Text(tr('menu')),
-          style: TextButton.styleFrom(foregroundColor: _ink),
-        ),
-        const Spacer(),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          _HeaderChip(
+            icon: Icons.arrow_back,
+            label: tr('menu'),
+            onTap: _onMenuPressed,
+          ),
+          const Spacer(),
+        ],
+      ),
     );
   }
 
@@ -1779,11 +1829,10 @@ class _LobbyPageState extends State<LobbyPage> {
             children: [
               Row(
                 children: [
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back, size: 18),
-                    label: Text(tr('menu')),
-                    style: TextButton.styleFrom(foregroundColor: _ink),
+                  _HeaderChip(
+                    icon: Icons.arrow_back,
+                    label: tr('menu'),
+                    onTap: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
@@ -2662,6 +2711,42 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     });
   }
 
+  /// Back never leaves the board by accident: ask first.
+  Future<void> _askLeave() async {
+    if (_isOver) {
+      await _leave();
+      return;
+    }
+    final leave = await showDialog<bool>(
+      context: context,
+      builder:
+          (context) => AlertDialog(
+            backgroundColor: _surface1,
+            title: Text(
+              tr('leaveQuestion'),
+              style: const TextStyle(color: _ink, fontWeight: FontWeight.w700),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: Text(tr('stay'), style: const TextStyle(color: _ink)),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                style: FilledButton.styleFrom(
+                  backgroundColor: _accent,
+                  foregroundColor: _onAccent,
+                ),
+                child: Text(tr('leave')),
+              ),
+            ],
+          ),
+    );
+    if (leave == true) {
+      await _leave();
+    }
+  }
+
   Future<void> _leave() async {
     await _bridge.send(const ByeMessage());
     await _bridge.stopAll();
@@ -2715,178 +2800,179 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
     );
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                const chromeHeight = 196.0;
-                final boardSize = math.min(
-                  constraints.maxWidth,
-                  math.max(0.0, constraints.maxHeight - chromeHeight),
-                );
-                return Column(
-                  children: [
-                    _header(),
-                    const Spacer(),
-                    _bar(_peerSide, you: false),
-                    SizedBox(
-                      width: boardSize,
-                      height: boardSize,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          BoardTouchTracker(
-                            boardSize: boardSize,
-                            orientation: _mySide,
-                            detector: _illegal,
-                            onIllegal: () => BoardSound.play('illegal'),
-                            child: Chessboard(
-                              controller: _controller,
-                              size: boardSize,
-                              settings: settings,
-                              orientation: _mySide,
-                              onMove: _onMove,
-                              onTouchedSquare: _onTouchedSquare,
-                              annotations: _liveAnnotations,
-                              squareHighlights: _boardHighlights(),
-                            ),
-                          ),
-                          if (_isOver)
-                            _kingMarkers(
-                              game: _game,
-                              winner: _winner,
-                              outcome:
-                                  _resignedBy != null
-                                      ? KingOutcome.resignation
-                                      : (_game.isCheckmate
-                                          ? KingOutcome.checkmate
-                                          : KingOutcome.draw),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _askLeave();
+        }
+      },
+      child: Scaffold(
+        body: SafeArea(
+          child: Stack(
+            children: [
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  const chromeHeight = 196.0;
+                  final boardSize = math.min(
+                    constraints.maxWidth,
+                    math.max(0.0, constraints.maxHeight - chromeHeight),
+                  );
+                  return Column(
+                    children: [
+                      _header(),
+                      const Spacer(),
+                      _bar(_peerSide, you: false),
+                      SizedBox(
+                        width: boardSize,
+                        height: boardSize,
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            BoardTouchTracker(
                               boardSize: boardSize,
                               orientation: _mySide,
-                              serial: _resultSerial,
-                            ),
-                          if (!_entryDone)
-                            Positioned.fill(
-                              child: PieceEntryOverlay(
-                                boardSize: boardSize,
+                              detector: _illegal,
+                              onIllegal: () => BoardSound.play('illegal'),
+                              child: Chessboard(
+                                controller: _controller,
+                                size: boardSize,
+                                settings: settings,
                                 orientation: _mySide,
-                                fen: _game.position.fen,
-                                rotateTopPieces: false,
-                                onDone: () => setState(() => _entryDone = true),
+                                onMove: _onMove,
+                                onTouchedSquare: _onTouchedSquare,
+                                annotations: _liveAnnotations,
+                                squareHighlights: _boardHighlights(),
                               ),
                             ),
-                        ],
-                      ),
-                    ),
-                    _bar(_mySide, you: true),
-                    _historyStrip(),
-                    const Spacer(),
-                  ],
-                );
-              },
-            ),
-            if (_peerLeft && !_isOver)
-              Container(
-                color: _background.withValues(alpha: 0.86),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
-                  decoration: BoxDecoration(
-                    color: _surface2,
-                    borderRadius: BorderRadius.circular(24),
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        tr('friendLeft'),
-                        style: TextStyle(
-                          color: _ink,
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
+                            if (_isOver)
+                              _kingMarkers(
+                                game: _game,
+                                winner: _winner,
+                                outcome:
+                                    _resignedBy != null
+                                        ? KingOutcome.resignation
+                                        : (_game.isCheckmate
+                                            ? KingOutcome.checkmate
+                                            : KingOutcome.draw),
+                                boardSize: boardSize,
+                                orientation: _mySide,
+                                serial: _resultSerial,
+                              ),
+                            if (!_entryDone)
+                              Positioned.fill(
+                                child: PieceEntryOverlay(
+                                  boardSize: boardSize,
+                                  orientation: _mySide,
+                                  fen: _game.position.fen,
+                                  rotateTopPieces: false,
+                                  onDone:
+                                      () => setState(() => _entryDone = true),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 10),
-                      FilledButton(
-                        onPressed: _leave,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: _accent,
-                          foregroundColor: _onAccent,
-                        ),
-                        child: Text(tr('backToMenu')),
-                      ),
+                      _bar(_mySide, you: true),
+                      _historyStrip(),
+                      const Spacer(),
                     ],
+                  );
+                },
+              ),
+              if (_peerLeft && !_isOver)
+                Container(
+                  color: _background.withValues(alpha: 0.86),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 10),
+                    decoration: BoxDecoration(
+                      color: _surface2,
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          tr('friendLeft'),
+                          style: TextStyle(
+                            color: _ink,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        FilledButton(
+                          onPressed: _leave,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _accent,
+                            foregroundColor: _onAccent,
+                          ),
+                          child: Text(tr('backToMenu')),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            if (_isOver && _resultReady && !_resultDismissed)
-              Container(
-                color: _background.withValues(alpha: 0.86),
-                alignment: Alignment.center,
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: _ResultCard(
-                  side: _mySide,
-                  winner: _winner,
-                  reason: _reason,
-                  onRematch: _rematch,
-                  onDismiss: () => setState(() => _resultDismissed = true),
-                  onMenu: _leave,
-                  onAnalysis:
-                      _game.movesUci.isEmpty
-                          ? null
-                          : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder:
-                                  (_) => AnalysisPage(
-                                    movesUci: _game.movesUci,
-                                    perspective: _mySide,
-                                  ),
+              if (_isOver && _resultReady && !_resultDismissed)
+                Container(
+                  color: _background.withValues(alpha: 0.86),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: _ResultCard(
+                    side: _mySide,
+                    winner: _winner,
+                    reason: _reason,
+                    onRematch: _rematch,
+                    onDismiss: () => setState(() => _resultDismissed = true),
+                    onMenu: _leave,
+                    onAnalysis:
+                        _game.movesUci.isEmpty
+                            ? null
+                            : () => Navigator.of(context).push(
+                              MaterialPageRoute<void>(
+                                builder:
+                                    (_) => AnalysisPage(
+                                      movesUci: _game.movesUci,
+                                      perspective: _mySide,
+                                    ),
+                              ),
                             ),
-                          ),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
   Widget _header() {
-    return Row(
-      children: [
-        TextButton.icon(
-          onPressed: _leave,
-          icon: const Icon(Icons.arrow_back, size: 18),
-          label: Text(tr('menu')),
-          style: TextButton.styleFrom(foregroundColor: _ink),
-        ),
-        const Spacer(),
-        const Icon(Icons.circle, size: 9, color: _accent),
-        const SizedBox(width: 6),
-        Text(
-          tr('connected'),
-          style: TextStyle(color: _ink.withValues(alpha: 0.7), fontSize: 12),
-        ),
-        const SizedBox(width: 8),
-        TextButton.icon(
-          onPressed: _isOver ? null : _confirmResign,
-          icon: const Icon(Icons.flag_outlined, size: 22),
-          label: Text(tr('resign')),
-          style: TextButton.styleFrom(
-            foregroundColor: _ink,
-            backgroundColor: _surface2,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          _HeaderChip(
+            icon: Icons.arrow_back,
+            label: tr('menu'),
+            onTap: _askLeave,
           ),
-        ),
-        const SizedBox(width: 4),
-      ],
+          const Spacer(),
+          _HeaderChip(
+            icon: Icons.circle,
+            iconColor: _accent,
+            label: tr('connected'),
+          ),
+          const SizedBox(width: 8),
+          _HeaderChip(
+            icon: Icons.flag_outlined,
+            label: tr('resign'),
+            onTap: _isOver ? null : _confirmResign,
+          ),
+        ],
+      ),
     );
   }
 
@@ -3058,11 +3144,10 @@ class _AiSetupPageState extends State<AiSetupPage> {
             children: [
               Row(
                 children: [
-                  TextButton.icon(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.arrow_back, size: 18),
-                    label: Text(tr('menu')),
-                    style: TextButton.styleFrom(foregroundColor: _ink),
+                  _HeaderChip(
+                    icon: Icons.arrow_back,
+                    label: tr('menu'),
+                    onTap: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
@@ -3717,35 +3802,28 @@ class _AiGamePageState extends State<AiGamePage> {
   }
 
   Widget _header() {
-    return Row(
-      children: [
-        TextButton.icon(
-          onPressed: () => Navigator.of(context).pop(),
-          icon: const Icon(Icons.arrow_back, size: 18),
-          label: Text(tr('menu')),
-          style: TextButton.styleFrom(foregroundColor: _ink),
-        ),
-        const Spacer(),
-        Text(
-          '${tr('aiWord')} · ${levelName(widget.level)}',
-          style: TextStyle(color: _ink.withValues(alpha: 0.6), fontSize: 13),
-        ),
-        const SizedBox(width: 4),
-        TextButton.icon(
-          onPressed: _isOver ? null : _confirmResign,
-          icon: const Icon(Icons.flag_outlined, size: 22),
-          label: Text(tr('resign')),
-          style: TextButton.styleFrom(
-            foregroundColor: _ink,
-            backgroundColor: _surface2,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-            ),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: Row(
+        children: [
+          _HeaderChip(
+            icon: Icons.arrow_back,
+            label: tr('menu'),
+            onTap: () => Navigator.of(context).pop(),
           ),
-        ),
-        const SizedBox(width: 4),
-      ],
+          const Spacer(),
+          _HeaderChip(
+            icon: Icons.smart_toy_outlined,
+            label: '${tr('aiWord')} · ${levelName(widget.level)}',
+          ),
+          const SizedBox(width: 8),
+          _HeaderChip(
+            icon: Icons.flag_outlined,
+            label: tr('resign'),
+            onTap: _isOver ? null : _confirmResign,
+          ),
+        ],
+      ),
     );
   }
 
