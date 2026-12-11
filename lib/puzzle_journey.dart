@@ -196,12 +196,12 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
   Widget _avatarBubble(double width) {
     final center = JourneyGeometry.nodeCenter(_current, width);
     return Positioned(
-      left: center.dx - 24,
-      top: JourneyGeometry.contentHeight - center.dy - 112,
+      left: center.dx - 22,
+      top: JourneyGeometry.contentHeight - center.dy - 124,
       child: IgnorePointer(
         child: Image.asset(
           'assets/journey/avatar.png',
-          width: 48,
+          width: 44,
           filterQuality: FilterQuality.medium,
         ),
       ),
@@ -283,18 +283,20 @@ const Color _accent = Color(0xFF35E07E);
 /// Shared geometry: node positions measured from the BOTTOM of the
 /// map (level 1 at the bottom, the path winds upward).
 class JourneyGeometry {
-  static const double stepY = 54;
-  static const double bottomPad = 150;
+  static const double stepY = 34;
+  static const double bottomPad = 175;
   static const double topPad = 150;
   static const int count = 100;
 
   static double get contentHeight => bottomPad + (count - 1) * stepY + topPad;
 
   static Offset nodeCenter(int index, double width) {
-    // Measured on the reference: the path turns every five levels,
-    // level 5 at the left edge, level 10 at the right.
-    final x =
-        width * 0.57 + math.sin((index - 4) * 0.628 - 1.571) * width * 0.31;
+    // Measured pixel by pixel on the reference discs: a triangular
+    // wave, dx 40 and dy 34 per level, level 5 at the left turn,
+    // level 10 at the right, level 1 down-right of level 3.
+    final p = (index - 4) % 10;
+    final tri = p <= 5 ? -1 + 0.4 * p : 1 - 0.4 * (p - 5);
+    final x = width * 0.497 + tri * width * 0.278;
     final yFromBottom = bottomPad + index * stepY;
     return Offset(x, yFromBottom);
   }
@@ -368,6 +370,7 @@ class _JourneyPainter extends CustomPainter {
     required double width,
     double rotation = 0,
     bool flip = false,
+    double opacity = 1,
   }) {
     final image = art[name];
     if (image == null) {
@@ -386,21 +389,26 @@ class _JourneyPainter extends CustomPainter {
       image,
       Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
       Rect.fromLTWH(-width / 2, -height / 2, width, height),
-      Paint()..filterQuality = FilterQuality.medium,
+      Paint()
+        ..filterQuality = FilterQuality.medium
+        ..color = Color.fromRGBO(255, 255, 255, opacity),
     );
     canvas.restore();
   }
 
   void _decor(Canvas canvas, Size size) {
     // Bare trees along both edges, alternating light and dark.
-    for (var i = 0; i < 14; i++) {
-      final yFromBottom = 480.0 + i * 560;
+    for (var i = 0; i < 10; i++) {
+      final node = JourneyGeometry.nodeCenter(
+        8 + (i ~/ 2) * 20 + (i.isOdd ? 5 : 0),
+        size.width,
+      );
       final left = i.isEven;
       _sprite(
         canvas,
         left ? 'tree_light' : 'tree_dark',
-        Offset(left ? 6 : size.width - 6, _cy(yFromBottom, size)),
-        width: left ? 270 : 215,
+        Offset(left ? 8 : size.width - 8, _cy(node.dy, size) - 60),
+        width: left ? 205 : 245,
         flip: !left,
       );
     }
@@ -422,7 +430,7 @@ class _JourneyPainter extends CustomPainter {
     // levels, light on the left above it, repeating up the path
     // as in the reference.
     for (var i = 0; i < 10; i++) {
-      final level = 3 + i * 5;
+      final level = 3 + (i ~/ 2) * 20 + (i.isOdd ? 5 : 0);
       final node = JourneyGeometry.nodeCenter(level, size.width);
       final left = i.isOdd;
       _sprite(
@@ -430,9 +438,9 @@ class _JourneyPainter extends CustomPainter {
         left ? 'knight_light' : 'knight_dark',
         Offset(
           left ? size.width * 0.24 : size.width * 0.82,
-          _cy(node.dy, size) - 46,
+          _cy(node.dy, size) - 38,
         ),
-        width: 104,
+        width: 92,
       );
     }
     // Start props: puzzle piece and plank, arrow sign mid-path.
@@ -470,7 +478,7 @@ class _JourneyPainter extends CustomPainter {
     if (image == null) {
       return;
     }
-    const width = 66.0;
+    const width = 64.0;
     final height = width * image.height / image.width;
     // Shadow, then the cube with its top panel centred on the node.
     canvas.drawOval(
@@ -490,15 +498,15 @@ class _JourneyPainter extends CustomPainter {
     if (!done) {
       canvas.drawCircle(
         Offset(cx, topY),
-        12,
-        Paint()..color = const Color(0xFF2A211C),
+        11.5,
+        Paint()..color = const Color(0xFF191919),
       );
       final text = TextPainter(
         text: TextSpan(
           text: '${index + 1}',
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: FontWeight.w800,
             fontFamily: 'Alphazet',
           ),
@@ -513,14 +521,12 @@ class _JourneyPainter extends CustomPainter {
     final node = JourneyGeometry.nodeCenter(current, size.width);
     final cx = node.dx;
     final baseY = _cy(node.dy, size) + 6;
-    // Green glow from the bitmap sheet.
-    _sprite(canvas, 'glow', Offset(cx, baseY - 20), width: 98);
     // White pawn figure: the owner's cutout.
     final pawn = art['pawn'];
     if (pawn == null) {
       return;
     }
-    const height = 58.0;
+    const height = 74.0;
     final width = height * pawn.width / pawn.height;
     canvas.drawImageRect(
       pawn,
