@@ -1573,17 +1573,29 @@ class _HistoryPageState extends State<HistoryPage> {
                           title: '$mode · $result',
                           subtitle:
                               '${game.movesUci.length} ${tr('moves')} · $date',
-                          trailing: IconButton(
-                            onPressed: () => _toggleSaved(i),
-                            icon: Icon(
-                              game.saved
-                                  ? Icons.bookmark
-                                  : Icons.bookmark_border,
-                              color:
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                onPressed: () => _toggleSaved(i),
+                                icon: Icon(
                                   game.saved
-                                      ? _accent
-                                      : _ink.withValues(alpha: 0.55),
-                            ),
+                                      ? Icons.bookmark
+                                      : Icons.bookmark_border,
+                                  color:
+                                      game.saved
+                                          ? _accent
+                                          : _ink.withValues(alpha: 0.55),
+                                ),
+                              ),
+                              IconButton(
+                                onPressed: () => _deleteGame(i),
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  color: _ink.withValues(alpha: 0.55),
+                                ),
+                              ),
+                            ],
                           ),
                           onTap: () {
                             Navigator.of(context).push(
