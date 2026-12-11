@@ -1079,7 +1079,7 @@ class LiveVerdict {
 /// already evaluated during live play are reused from the engine
 /// cache, so reviewing a just-played game is near-instant.
 Future<(String, int)> evalExpertFen(String fen) async {
-  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 300);
+  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 1000);
   if (sf != null) {
     return sf;
   }
@@ -1097,7 +1097,7 @@ Future<(String, int)> evalExpertFen(String fen) async {
 /// the position before the move is normally already in the eval
 /// cache from the previous move, so one search is all that runs.
 Future<(String, int)> evalLiveFen(String fen) async {
-  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 250);
+  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 500);
   if (sf != null) {
     return sf;
   }

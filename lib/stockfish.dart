@@ -114,7 +114,7 @@ class StockfishEngine {
     // Reuse a cached search when it ran at least as long as asked,
     // or at live-grading strength (150ms): reviewing a game that was
     // just graded move by move then needs almost no new searches.
-    if (hit != null && (hit.$2 >= moveTimeMs || hit.$2 >= 150)) {
+    if (hit != null && hit.$2 >= moveTimeMs) {
       return hit.$1;
     }
     if (!await ensureStarted()) {

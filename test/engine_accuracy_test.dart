@@ -95,7 +95,7 @@ void main() {
       } else {
         final result = await StockfishEngine.evaluate(
           position.fen,
-          moveTimeMs: 300,
+          moveTimeMs: 1000,
         );
         evals.add(PositionEval(result!.$1, result.$2));
       }
