@@ -239,7 +239,9 @@ void main() {
   catalogue('online game', (tester) async {
     await shoot(
       tester,
-      themed(const OnlineGamePage(mySide: Side.white)),
+      themed(
+        const OnlineGamePage(mySide: Side.white, debugMoves: ['e2e4', 'e7e5']),
+      ),
       '06-online-game',
     );
   });

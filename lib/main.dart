@@ -1946,7 +1946,10 @@ class _LobbyPageState extends State<LobbyPage> {
 /// only your own pieces move on your phone; every move travels to the
 /// other phone as the full move list, so the boards never drift apart.
 class OnlineGamePage extends StatefulWidget {
-  const OnlineGamePage({super.key, required this.mySide});
+  const OnlineGamePage({super.key, required this.mySide, this.debugMoves});
+
+  /// Test hook: start from these moves.
+  final List<String>? debugMoves;
 
   /// The colour this phone plays.
   final Side mySide;
@@ -1986,6 +1989,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   @override
   void initState() {
     super.initState();
+    _game = LocalGame.fromMoves(widget.debugMoves ?? const []);
     _controller = ChessboardController(game: _buildGameData());
     _controller.addListener(_premoveSound);
     _sub = _bridge.events.listen(_onEvent);
