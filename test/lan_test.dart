@@ -50,6 +50,15 @@ void main() {
     expect(payload.text, 'moves:e2e4,e7e5');
   });
 
+  test('beacon payload parses', () {
+    expect(parseBeacon('chesskhalid|Beacon Host|47474'), (
+      'Beacon Host',
+      47474,
+    ));
+    expect(parseBeacon('chesskhalid?'), isNull);
+    expect(parseBeacon('other|x|1'), isNull);
+  });
+
   testWidgets('lobby offers host and join', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: LobbyPage()));
     await tester.pump();

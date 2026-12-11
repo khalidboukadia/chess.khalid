@@ -75,9 +75,20 @@ class LanEvent {
 /// The fixed port the host listens on, so the guest can also connect
 /// by typing the host's address when discovery is blocked.
 const int lanPort = 47474;
+const int lanBeaconPort = 47475;
 
 /// Dart face of two-phone LAN play: sockets live here, only NSD
 /// discovery/advertising crosses to native code.
+/// Parses a host beacon payload `chesskhalid|name|port`.
+(String, int)? parseBeacon(String text) {
+  final parts = text.split('|');
+  if (parts.length != 3 || parts[0] != 'chesskhalid') {
+    return null;
+  }
+  final port = int.tryParse(parts[2]);
+  return port == null ? null : (parts[1], port);
+}
+
 class LanBridge {
   LanBridge();
 
@@ -90,6 +101,8 @@ class LanBridge {
   bool _listening = false;
 
   ServerSocket? _server;
+  RawDatagramSocket? _beacon;
+  Timer? _beaconTimer;
   Socket? _socket;
   StreamSubscription<String>? _socketSub;
 
@@ -154,6 +167,7 @@ class LanBridge {
       stopSearch();
     });
     await _nsdCall('register', {'name': name, 'port': _server!.port});
+    runZonedGuarded(() => _startBeacon(name, _server!.port), (_, _) {});
   }
 
   /// Looks for hosted games on the LAN.
@@ -161,6 +175,7 @@ class LanBridge {
     await stopAll();
     _hosts.clear();
     await _nsdCall('discover');
+    runZonedGuarded(_startBeaconListener, (_, _) {});
   }
 
   /// Connects to a discovered host by its advertised name.
@@ -257,7 +272,107 @@ class LanBridge {
 
   /// Stops advertising/discovery and the listening socket, keeping
   /// an established game connection.
+  /// UDP broadcast beacon: the host shouts its name and port once
+  /// a second, the guest listens. mDNS/NSD alone never showed up
+  /// on the owner's phones; broadcast works on plain Wi-Fi and
+  /// hotspots alike.
+  Future<void> _startBeacon(String name, int port) async {
+    try {
+      _beacon = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        lanBeaconPort,
+        reuseAddress: true,
+      ).timeout(const Duration(seconds: 2));
+      _beacon!.broadcastEnabled = true;
+      final payload = utf8.encode('chesskhalid|$name|$port');
+      void shout() {
+        runZonedGuarded(() {
+          _beacon?.send(
+            payload,
+            InternetAddress('255.255.255.255'),
+            lanBeaconPort,
+          );
+          _beacon?.send(payload, InternetAddress.loopbackIPv4, lanBeaconPort);
+        }, (_, _) {});
+      }
+
+      _beacon!.listen((event) {
+        if (event != RawSocketEvent.read) {
+          return;
+        }
+        final datagram = _beacon?.receive();
+        if (datagram != null &&
+            utf8.decode(datagram.data, allowMalformed: true) ==
+                'chesskhalid?') {
+          _beacon?.send(payload, datagram.address, datagram.port);
+        }
+      });
+      shout();
+      _beaconTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        shout();
+      });
+    } catch (_) {
+      // Beacon unavailable; NSD/manual still apply.
+    }
+  }
+
+  Future<void> _startBeaconListener() async {
+    try {
+      _beacon = await RawDatagramSocket.bind(
+        InternetAddress.anyIPv4,
+        lanBeaconPort,
+        reuseAddress: true,
+      ).timeout(const Duration(seconds: 2));
+      _beacon!.broadcastEnabled = true;
+      void ask() {
+        runZonedGuarded(() {
+          _beacon?.send(
+            utf8.encode('chesskhalid?'),
+            InternetAddress('255.255.255.255'),
+            lanBeaconPort,
+          );
+          // Loopback too, for same-device testing.
+          _beacon?.send(
+            utf8.encode('chesskhalid?'),
+            InternetAddress.loopbackIPv4,
+            lanBeaconPort,
+          );
+        }, (_, _) {});
+      }
+
+      ask();
+      _beaconTimer = Timer.periodic(const Duration(seconds: 1), (_) {
+        ask();
+      });
+      _beacon!.listen((event) {
+        if (event != RawSocketEvent.read) {
+          return;
+        }
+        final datagram = _beacon?.receive();
+        if (datagram == null) {
+          return;
+        }
+        final text = utf8.decode(datagram.data, allowMalformed: true);
+        final beacon = parseBeacon(text);
+        if (beacon != null) {
+          final name = beacon.$1;
+          final port = beacon.$2;
+          if (!_hosts.containsKey(name)) {
+            _hosts[name] = (host: datagram.address.address, port: port);
+            _events.add(LanEvent('found', id: name, name: name));
+          }
+        }
+      });
+    } catch (_) {
+      // Beacon unavailable; NSD/manual still apply.
+    }
+  }
+
   Future<void> stopSearch() async {
+    _beaconTimer?.cancel();
+    _beaconTimer = null;
+    _beacon?.close();
+    _beacon = null;
     await _nsdCall('stop');
     await _server?.close();
     _server = null;

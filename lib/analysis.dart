@@ -1097,7 +1097,7 @@ Future<(String, int)> evalExpertFen(String fen) async {
 /// the position before the move is normally already in the eval
 /// cache from the previous move, so one search is all that runs.
 Future<(String, int)> evalLiveFen(String fen) async {
-  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 150);
+  final sf = await StockfishEngine.evaluate(fen, moveTimeMs: 250);
   if (sf != null) {
     return sf;
   }
@@ -1122,17 +1122,23 @@ Future<LiveVerdict> classifyPlayedMove({
   final position = Chess.fromSetup(Setup.parseFen(fenBefore));
   final move = NormalMove.fromUci(uci);
   final squares = moveDisplaySquares(position, move);
-  return LiveVerdict(
-    classifyMove(
-      winBefore: winPercent(before.$2),
-      winAfter: winPercent(-after.$2),
-      isBest: before.$1 == uci,
-      isSacrifice: isSacrifice(position, move),
-    ),
-    squares.badge,
-    squares.kingTint,
-    squares.rookTint,
+  await BookDb.load().catchError((_) => <String, List<String>>{});
+  var cls = classifyMove(
+    winBefore: winPercent(before.$2),
+    winAfter: winPercent(-after.$2),
+    isBest: before.$1 == uci,
+    isSacrifice: isSacrifice(position, move),
   );
+  // Book moves show the book badge live too, unless the move is
+  // actually bad (a known line can still lose).
+  if (BookDb.isBookMove(fenBefore, uci) &&
+      cls != MoveClass.brilliant &&
+      cls != MoveClass.mistake &&
+      cls != MoveClass.blunder &&
+      cls != MoveClass.miss) {
+    cls = MoveClass.book;
+  }
+  return LiveVerdict(cls, squares.badge, squares.kingTint, squares.rookTint);
 }
 
 /// The board badge for a live verdict, in the class colour.
