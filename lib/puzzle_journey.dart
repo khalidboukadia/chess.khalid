@@ -440,21 +440,21 @@ class _JourneyPainter extends CustomPainter {
           left ? size.width * 0.24 : size.width * 0.82,
           _cy(node.dy, size) - 38,
         ),
-        width: 92,
+        width: left ? 80 : 92,
       );
     }
     // Start props: puzzle piece and plank, arrow sign mid-path.
     _sprite(
       canvas,
       'puzzle_piece',
-      Offset(size.width * 0.14, _cy(70, size)),
-      width: 270,
+      Offset(size.width * 0.13, _cy(52, size)),
+      width: 175,
     );
     _sprite(
       canvas,
       'plank',
-      Offset(size.width * 0.88, _cy(45, size)),
-      width: 250,
+      Offset(size.width * 0.87, _cy(38, size)),
+      width: 160,
       rotation: -0.32,
     );
     for (var i = 0; i < 4; i++) {
