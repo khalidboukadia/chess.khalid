@@ -39,6 +39,7 @@ flutter:
     - assets/puzzles.json.gz
     - assets/openings.json.gz
     - assets/flair/
+    - assets/journey/
   fonts:
     - family: Alphazet
       fonts:

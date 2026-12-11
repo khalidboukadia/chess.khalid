@@ -328,7 +328,17 @@ void main() {
     langNotifier.value = AppLang.ar;
     addTearDown(() => langNotifier.value = AppLang.en);
     await tester.runAsync(PuzzleBank.load);
-    await shoot(tester, themed(const PuzzleJourneyPage()), '15-puzzles-hub-ar');
+    await shoot(
+      tester,
+      themed(const PuzzleJourneyPage()),
+      '15-puzzles-hub-ar',
+      prepare: (tester) async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 400)),
+        );
+        await tester.pump();
+      },
+    );
     final bank = await tester.runAsync(PuzzleBank.load);
     final sample = bank!.firstWhere((p) => p.level == 0 && p.type == 'mateIn1');
     await shoot(tester, themed(PuzzlePage(pool: [sample])), '16-puzzle-ar');
@@ -383,7 +393,17 @@ void main() {
 
   catalogue('puzzles', (tester) async {
     await tester.runAsync(PuzzleBank.load);
-    await shoot(tester, themed(const PuzzleJourneyPage()), '13-puzzles-hub');
+    await shoot(
+      tester,
+      themed(const PuzzleJourneyPage()),
+      '13-puzzles-hub',
+      prepare: (tester) async {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 400)),
+        );
+        await tester.pump();
+      },
+    );
     final bank = await tester.runAsync(PuzzleBank.load);
     final sample = bank!.firstWhere((p) => p.level == 0 && p.type == 'mateIn1');
     await shoot(tester, themed(PuzzlePage(pool: [sample])), '14-puzzle');

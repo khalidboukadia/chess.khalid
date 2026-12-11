@@ -1,4 +1,7 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/services.dart';
 
 import 'package:material_ui/material_ui.dart';
 
@@ -27,6 +30,7 @@ class PuzzleJourneyPage extends StatefulWidget {
 class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
   List<Puzzle>? _levels;
   Set<String> _solved = {};
+  Map<String, ui.Image> _art = {};
   final ScrollController _scroll = ScrollController();
   bool _scrolledToCurrent = false;
 
@@ -42,7 +46,28 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
     super.dispose();
   }
 
+  Future<void> _loadArt() async {
+    const names = [
+      'knight_light',
+      'knight_dark',
+      'cube_wood',
+      'cube_green',
+      'pawn',
+      'check',
+    ];
+    final art = <String, ui.Image>{};
+    for (final name in names) {
+      final data = await rootBundle.load('assets/journey/$name.png');
+      final codec = await ui.instantiateImageCodec(data.buffer.asUint8List());
+      art[name] = (await codec.getNextFrame()).image;
+    }
+    if (mounted) {
+      setState(() => _art = art);
+    }
+  }
+
   Future<void> _load() async {
+    _loadArt();
     final bank = await PuzzleBank.load();
     final solved = await SolvedPuzzles.loadSolved();
     final levels = [...bank]..sort((a, b) => a.rating.compareTo(b.rating));
@@ -125,6 +150,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
                               levels: levels,
                               solved: _solved,
                               current: _current,
+                              art: _art,
                             ),
                           ),
                         ),
@@ -172,7 +198,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(color: Colors.white, width: 2),
                 image: const DecorationImage(
-                  image: AssetImage('assets/app_icon.png'),
+                  image: AssetImage('assets/journey/avatar.png'),
                   fit: BoxFit.cover,
                 ),
               ),
@@ -294,11 +320,17 @@ class _JourneyPainter extends CustomPainter {
     required this.levels,
     required this.solved,
     required this.current,
+    required this.art,
   });
 
   final List<Puzzle> levels;
   final Set<String> solved;
   final int current;
+
+  /// The owner's segment cutouts (knights, cubes, pawn, check),
+  /// background-removed; drawn shapes remain as fallback while the
+  /// images load.
+  final Map<String, ui.Image> art;
 
   // Canvas y grows downward; geometry y grows upward from the bottom.
   double _cy(double yFromBottom, Size size) => size.height - yFromBottom;
@@ -386,16 +418,33 @@ class _JourneyPainter extends CustomPainter {
       final level = 7 + i * 15;
       final node = JourneyGeometry.nodeCenter(level, size.width);
       final left = i.isEven;
-      _knightStatue(
-        canvas,
-        Offset(
-          left ? size.width * 0.15 : size.width * 0.85,
-          _cy(node.dy + 30, size),
-        ),
-        height: 195,
-        light: left,
-        flip: !left,
+      final knight = art[left ? 'knight_light' : 'knight_dark'];
+      final ground = Offset(
+        left ? size.width * 0.15 : size.width * 0.85,
+        _cy(node.dy + 30, size),
       );
+      if (knight != null) {
+        const height = 205.0;
+        final width = height * knight.width / knight.height;
+        canvas.drawImageRect(
+          knight,
+          Rect.fromLTWH(
+            0,
+            0,
+            knight.width.toDouble(),
+            knight.height.toDouble(),
+          ),
+          Rect.fromLTWH(
+            ground.dx - width / 2,
+            ground.dy - height,
+            width,
+            height,
+          ),
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+      } else {
+        _knightStatue(canvas, ground, height: 195, light: left, flip: !left);
+      }
     }
     // Puzzle-piece prop at the start, plank beside it.
     _puzzlePiece(canvas, Offset(size.width * 0.16, _cy(120, size)), 150);
@@ -566,10 +615,72 @@ class _JourneyPainter extends CustomPainter {
     final node = JourneyGeometry.nodeCenter(index, size.width);
     final cx = node.dx;
     final topY = _cy(node.dy, size);
+    final done = solved.contains(levels[index].id);
+    final image = art[done ? 'cube_green' : 'cube_wood'];
+    if (image == null) {
+      _drawnCube(canvas, cx, topY, done, index);
+      return;
+    }
+    const width = 88.0;
+    final height = width * image.height / image.width;
+    // Shadow, then the cube with its top panel centred on the node.
+    canvas.drawOval(
+      Rect.fromCenter(
+        center: Offset(cx, topY + height * 0.62),
+        width: width * 1.05,
+        height: 18,
+      ),
+      Paint()..color = Colors.black.withValues(alpha: 0.35),
+    );
+    canvas.drawImageRect(
+      image,
+      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
+      Rect.fromLTWH(cx - width / 2, topY - height * 0.30, width, height),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    if (done) {
+      final check = art['check'];
+      if (check != null) {
+        const checkWidth = 46.0;
+        final checkHeight = checkWidth * check.height / check.width;
+        canvas.drawImageRect(
+          check,
+          Rect.fromLTWH(0, 0, check.width.toDouble(), check.height.toDouble()),
+          Rect.fromLTWH(
+            cx - checkWidth / 2,
+            topY - checkHeight / 2,
+            checkWidth,
+            checkHeight,
+          ),
+          Paint()..filterQuality = FilterQuality.medium,
+        );
+      }
+    } else {
+      canvas.drawCircle(
+        Offset(cx, topY),
+        15,
+        Paint()..color = const Color(0xFF2A211C),
+      );
+      final text = TextPainter(
+        text: TextSpan(
+          text: '${index + 1}',
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 15,
+            fontWeight: FontWeight.w800,
+            fontFamily: 'Alphazet',
+          ),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      text.paint(canvas, Offset(cx - text.width / 2, topY - text.height / 2));
+    }
+  }
+
+  void _drawnCube(Canvas canvas, double cx, double topY, bool done, int index) {
     const w = 68.0; // top rhombus width
     const h = 38.0; // top rhombus height
     const depth = 40.0;
-    final done = solved.contains(levels[index].id);
     final top = done ? const Color(0xFF7CC24F) : const Color(0xFFDCA96E);
     final left = done ? const Color(0xFF4C9433) : const Color(0xFF96622F);
     final right = done ? const Color(0xFF39702A) : const Color(0xFF75481F);
@@ -690,7 +801,19 @@ class _JourneyPainter extends CustomPainter {
           Rect.fromCircle(center: Offset(cx, baseY - 26), radius: 52),
         ),
     );
-    // White pawn figure.
+    // White pawn figure: the owner's cutout when loaded.
+    final pawn = art['pawn'];
+    if (pawn != null) {
+      const height = 68.0;
+      final width = height * pawn.width / pawn.height;
+      canvas.drawImageRect(
+        pawn,
+        Rect.fromLTWH(0, 0, pawn.width.toDouble(), pawn.height.toDouble()),
+        Rect.fromLTWH(cx - width / 2, baseY - height + 4, width, height),
+        Paint()..filterQuality = FilterQuality.medium,
+      );
+      return;
+    }
     final body = Paint()..color = const Color(0xFFF2F2F2);
     final shade = Paint()..color = const Color(0xFFC9C9C9);
     canvas.drawOval(
@@ -730,5 +853,7 @@ class _JourneyPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _JourneyPainter oldDelegate) =>
-      oldDelegate.solved != solved || oldDelegate.current != current;
+      oldDelegate.solved != solved ||
+      oldDelegate.current != current ||
+      oldDelegate.art != art;
 }
