@@ -242,7 +242,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
                   const SizedBox(width: 6),
                   Text(
                     tr('menu'),
-                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    style: TextStyle(color: Colors.white, fontSize: 15),
                   ),
                 ],
               ),
@@ -253,7 +253,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
               child: _headerChip(
                 child: Text(
                   tr('puzzles'),
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -268,7 +268,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage> {
                 child: Text(
                   '$_doneCount/100',
                   textDirection: TextDirection.ltr,
-                  style: const TextStyle(
+                  style: TextStyle(
                     color: _accent,
                     fontSize: 15,
                     fontWeight: FontWeight.w700,
@@ -519,7 +519,8 @@ class _JourneyPainter extends CustomPainter {
     if (image == null) {
       return;
     }
-    const width = 64.0;
+    // Level 100 is the big finale cube at the top of the page.
+    final width = index == levels.length - 1 ? 98.0 : 64.0;
     final height = width * image.height / image.width;
     // Shadow, then the cube with its top panel centred on the node.
     canvas.drawOval(
@@ -544,15 +545,15 @@ class _JourneyPainter extends CustomPainter {
       canvas.scale(1, 0.86);
       canvas.drawCircle(
         Offset.zero,
-        13,
+        index == levels.length - 1 ? 19 : 13,
         Paint()..color = const Color(0xFF191919),
       );
       final text = TextPainter(
         text: TextSpan(
           text: '${index + 1}',
-          style: const TextStyle(
+          style: TextStyle(
             color: Colors.white,
-            fontSize: 15,
+            fontSize: index == levels.length - 1 ? 21 : 15,
             fontWeight: FontWeight.w800,
             fontFamily: 'Alphazet',
           ),
