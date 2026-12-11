@@ -244,6 +244,9 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
   List<Puzzle>? _levels;
   Set<String> _solved = {};
   Map<String, ui.Image> _art = {};
+
+  /// Art decoded once per band, so re-entering a tour is instant.
+  static final Map<PuzzleBand, Map<String, ui.Image>> _artCache = {};
   final ScrollController _scroll = ScrollController();
   bool _scrolledToCurrent = false;
 
@@ -261,6 +264,11 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
   }
 
   Future<void> _loadArt() async {
+    final cached = _artCache[widget.band];
+    if (cached != null) {
+      setState(() => _art = cached);
+      return;
+    }
     final names = [
       'knight_light',
       'knight_dark',
@@ -308,6 +316,7 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       );
       art[name] = (await codec.getNextFrame()).image;
     }
+    _artCache[widget.band] = art;
     if (mounted) {
       setState(() => _art = art);
     }
