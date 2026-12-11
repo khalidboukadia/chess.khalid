@@ -393,6 +393,16 @@ class _PuzzleJourneyPageState extends State<PuzzleJourneyPage>
       // The pawn hops to the next puzzle, then the page climbs.
       if (_current > before) {
         _hopFrom = before;
+        // The pawn hops over every puzzle solved in this sitting;
+        // past four hops the animation speeds up so a long run
+        // does not drag.
+        final hops = _current - before;
+        _hop.duration = Duration(
+          milliseconds:
+              hops <= 4
+                  ? 950 * hops
+                  : (950 * 4 + (hops - 4) * 180).clamp(0, 6000),
+        );
         _hop.forward(from: 0);
       }
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -866,11 +876,17 @@ class _JourneyPainter extends CustomPainter {
     final done = solved.contains(levels[index].id);
     // The cube the pawn just left turns green while it hops,
     // not before: it starts as its normal square and transforms.
-    final transforming = index == hopFrom && hopT != null;
+    final segments = hopFrom == null ? 1 : (current - hopFrom!).clamp(1, 100);
+    final seg =
+        hopT == null ? 0 : (hopT! * segments).floor().clamp(0, segments - 1);
+    final transforming =
+        hopFrom != null && hopT != null && index == hopFrom! + seg;
     // The path alternates one normal cube, one white-topped
     // cube, as in the reference; completed levels are green.
+    final notYetReached =
+        hopFrom != null && hopT != null && index > hopFrom! + seg;
     final image =
-        art[done && !transforming
+        art[done && !transforming && !notYetReached
             ? 'cube_green'
             : index.isOdd
             ? 'cube_current'
@@ -898,7 +914,8 @@ class _JourneyPainter extends CustomPainter {
     if (transforming) {
       final green = art['cube_green'];
       if (green != null) {
-        final t = ((hopT! - 0.25) / 0.5).clamp(0.0, 1.0);
+        final localT = (hopT! * segments - seg).clamp(0.0, 1.0);
+        final t = ((localT - 0.25) / 0.5).clamp(0.0, 1.0);
         final eased = t * t * (3 - 2 * t);
         final pop = 1 + 0.09 * (1 - (2 * eased - 1) * (2 * eased - 1));
         final gw = width * pop;
@@ -956,11 +973,17 @@ class _JourneyPainter extends CustomPainter {
     var squashX = 1.0;
     var squashY = 1.0;
     final from = hopFrom;
-    final t = hopT;
-    if (from != null && t != null) {
+    final hopProgress = hopT;
+    if (from != null && hopProgress != null) {
+      // One hop per solved level: split the progress into
+      // segments, each with its own crouch, flight and landing.
+      final segments = (current - from).clamp(1, 100);
+      final seg = (hopProgress * segments).floor().clamp(0, segments - 1);
+      final t = (hopProgress * segments - seg).clamp(0.0, 1.0);
       // Physics hop: crouch, launch, gravity arc, land with a
       // squash and settle, like a real piece hopping squares.
-      final a = JourneyGeometry.nodeCenter(from, size.width);
+      final a = JourneyGeometry.nodeCenter(from + seg, size.width);
+      final target = JourneyGeometry.nodeCenter(from + seg + 1, size.width);
       if (t < 0.16) {
         // Anticipation crouch on the solved cube.
         final k = t / 0.16;

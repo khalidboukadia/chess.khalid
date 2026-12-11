@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'board_effects.dart';
+import 'board_entry.dart';
 import 'l10n.dart';
 import 'sound.dart';
 import 'storage.dart';
@@ -211,6 +212,8 @@ class _PuzzlePageState extends State<PuzzlePage> {
   bool _feedbackGood = true;
   bool _showHint = false;
   bool _recorded = false;
+  bool _entryDone = false;
+  int _entrySerial = 0;
 
   /// A legal-but-wrong solver move, shown on the board briefly
   /// before the piece returns (the owner's spec, 2026-12-10).
@@ -405,6 +408,8 @@ class _PuzzlePageState extends State<PuzzlePage> {
     setState(() {
       _index++;
       _session = PuzzleSession(widget.pool[_index]);
+      _entryDone = false;
+      _entrySerial++;
       _feedback = '';
       _showHint = false;
       _recorded = false;
@@ -487,36 +492,59 @@ class _PuzzlePageState extends State<PuzzlePage> {
                     orientation: solver,
                     detector: _illegal,
                     onIllegal: () => BoardSound.play('illegal'),
-                    child: Chessboard(
-                      controller: _controller,
-                      size: constraints.maxWidth,
-                      orientation: solver,
-                      settings: const ChessboardSettings(
-                        enablePremoves: false,
-                        drawShape: DrawShapeOptions(enable: false),
-                        animationDuration: Duration(milliseconds: 200),
-                      ),
-                      onMove: _onMove,
-                      onTouchedSquare: _onTouchedSquare,
-                      shapes:
-                          _showHint && !_session.isSolved
-                              ? {
-                                Arrow(
-                                  color: _accent.withValues(alpha: 0.85),
-                                  orig:
-                                      NormalMove.fromUci(
-                                        _session.expectedUci,
-                                      ).from,
-                                  dest:
-                                      moveDisplaySquares(
-                                        _session.position,
-                                        NormalMove.fromUci(
-                                          _session.expectedUci,
-                                        ),
-                                      ).badge,
-                                ),
-                              }
-                              : const {},
+                    child: Stack(
+                      children: [
+                        Chessboard(
+                          controller: _controller,
+                          size: constraints.maxWidth,
+                          orientation: solver,
+                          settings: ChessboardSettings(
+                            enablePremoves: false,
+                            drawShape: const DrawShapeOptions(enable: false),
+                            animationDuration: const Duration(
+                              milliseconds: 200,
+                            ),
+                            blindfoldMode: !_entryDone,
+                          ),
+                          onMove: _onMove,
+                          onTouchedSquare: _onTouchedSquare,
+                          shapes:
+                              _showHint && !_session.isSolved
+                                  ? {
+                                    Arrow(
+                                      color: _accent.withValues(alpha: 0.85),
+                                      orig:
+                                          NormalMove.fromUci(
+                                            _session.expectedUci,
+                                          ).from,
+                                      dest:
+                                          moveDisplaySquares(
+                                            _session.position,
+                                            NormalMove.fromUci(
+                                              _session.expectedUci,
+                                            ),
+                                          ).badge,
+                                    ),
+                                  }
+                                  : const {},
+                        ),
+                        if (!_entryDone)
+                          Positioned.fill(
+                            child: PieceEntryOverlay(
+                              key: ValueKey(_entrySerial),
+                              boardSize: constraints.maxWidth,
+                              orientation: solver,
+                              fen: _session.position.fen,
+                              rotateTopPieces: false,
+                              nearestSide: true,
+                              onDone: () {
+                                if (mounted) {
+                                  setState(() => _entryDone = true);
+                                }
+                              },
+                            ),
+                          ),
+                      ],
                     ),
                   );
                 },

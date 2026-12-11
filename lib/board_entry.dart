@@ -27,6 +27,7 @@ class PieceEntryOverlay extends StatefulWidget {
     required this.fen,
     required this.rotateTopPieces,
     required this.onDone,
+    this.nearestSide = false,
     this.seed,
   });
 
@@ -43,6 +44,9 @@ class PieceEntryOverlay extends StatefulWidget {
 
   final VoidCallback onDone;
 
+  /// Puzzles: each piece enters from the board edge nearest it.
+  final bool nearestSide;
+
   /// Fixes the random delays (tests); null in the app, where every
   /// entry shuffles afresh.
   final int? seed;
@@ -55,14 +59,14 @@ class _EntryPiece {
   const _EntryPiece({
     required this.kind,
     required this.target,
-    required this.fromBottom,
+    required this.from,
     required this.delayMs,
     required this.rotated,
   });
 
   final PieceKind kind;
   final Rect target;
-  final bool fromBottom;
+  final Offset from;
   final int delayMs;
   final bool rotated;
 }
@@ -111,11 +115,33 @@ class _PieceEntryOverlayState extends State<PieceEntryOverlay>
         continue;
       }
       final fromBottom = piece.color == widget.orientation;
+      final target = squareRect(square, widget.boardSize, widget.orientation);
+      final squareSize = widget.boardSize / 8;
+      // Nearest edge: left, right, top or bottom, whichever the
+      // piece sits closest to.
+      final distances = <Offset, double>{
+        Offset(-squareSize * 1.1, target.top): target.left,
+        Offset(widget.boardSize + squareSize * 0.1, target.top):
+            widget.boardSize - target.right,
+        Offset(target.left, -squareSize * 1.1): target.top,
+        Offset(target.left, widget.boardSize + squareSize * 0.1):
+            widget.boardSize - target.bottom,
+      };
+      final nearest =
+          distances.entries.reduce((a, b) => a.value <= b.value ? a : b).key;
       pieces.add(
         _EntryPiece(
           kind: piece.kind,
-          target: squareRect(square, widget.boardSize, widget.orientation),
-          fromBottom: fromBottom,
+          target: target,
+          from:
+              widget.nearestSide
+                  ? nearest
+                  : Offset(
+                    target.left,
+                    fromBottom
+                        ? widget.boardSize + squareSize * 0.1
+                        : -squareSize * 1.1,
+                  ),
           // Random start per piece, still from its player's side.
           delayMs: random.nextInt(380),
           rotated: widget.rotateTopPieces && !fromBottom,
@@ -151,9 +177,8 @@ class _PieceEntryOverlayState extends State<PieceEntryOverlay>
   Widget _pieceAt(_EntryPiece piece, double elapsedMs, double square) {
     final t = ((elapsedMs - piece.delayMs) / _pieceMs).clamp(0.0, 1.0);
     final eased = 1 - math.pow(1 - t, 3).toDouble(); // easeOutCubic
-    final startTop =
-        piece.fromBottom ? widget.boardSize + square * 0.1 : -square * 1.1;
-    final top = startTop + (piece.target.top - startTop) * eased;
+    final left = piece.from.dx + (piece.target.left - piece.from.dx) * eased;
+    final top = piece.from.dy + (piece.target.top - piece.from.dy) * eased;
     Widget image = Image(
       image: PieceSet.cburnettAssets[piece.kind]!,
       width: square,
@@ -163,6 +188,6 @@ class _PieceEntryOverlayState extends State<PieceEntryOverlay>
     if (piece.rotated) {
       image = Transform.rotate(angle: math.pi, child: image);
     }
-    return Positioned(left: piece.target.left, top: top, child: image);
+    return Positioned(left: left, top: top, child: image);
   }
 }
