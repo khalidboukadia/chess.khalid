@@ -104,6 +104,20 @@ class GameStorage {
     }
   }
 
+  static Future<void> saveSettings(String value) async {
+    try {
+      await _channel.invokeMethod<void>('saveSettings', value);
+    } catch (_) {}
+  }
+
+  static Future<String?> loadSettings() async {
+    try {
+      return await _channel.invokeMethod<String>('loadSettings');
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String?> loadLang() async {
     try {
       return await _channel.invokeMethod<String>('loadLang');

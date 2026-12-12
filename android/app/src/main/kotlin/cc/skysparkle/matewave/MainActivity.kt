@@ -181,6 +181,14 @@ class MainActivity : FlutterActivity() {
                     }
                     "loadAppearance" ->
                         result.success(prefs.getString("appearance", null))
+                    "saveSettings" -> {
+                        prefs.edit()
+                            .putString("settings", call.arguments as? String)
+                            .apply()
+                        result.success(null)
+                    }
+                    "loadSettings" ->
+                        result.success(prefs.getString("settings", null))
                     "saveSolved" -> {
                         prefs.edit()
                             .putString("solved_puzzles", call.arguments as? String)

@@ -42,6 +42,8 @@ const Color premoveColor = Color(0x80E53935);
 /// All sharechess boards and piece sets, free.
 final ValueNotifier<String> boardThemeNotifier = ValueNotifier('brown');
 final ValueNotifier<String> pieceSetNotifier = ValueNotifier('cburnett');
+final ValueNotifier<bool> multiPremoveNotifier = ValueNotifier(false);
+final ValueNotifier<bool> saveEnabledNotifier = ValueNotifier(false);
 
 Map<String, ChessboardColorScheme> get allBoardThemes => {
   'brown': ChessboardColorScheme.brown,

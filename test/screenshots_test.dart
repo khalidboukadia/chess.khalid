@@ -496,6 +496,18 @@ void main() {
     );
   });
 
+  catalogue('settings page', (tester) async {
+    tester.view.physicalSize = const Size(720, 1560);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(themed(const SettingsPage()));
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/30-settings.png'),
+    );
+  });
+
   catalogue('king result markers', (tester) async {
     tester.view.physicalSize = const Size(720, 1560);
     tester.view.devicePixelRatio = 2.0;

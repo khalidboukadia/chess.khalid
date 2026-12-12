@@ -64,6 +64,14 @@ Widget _kingMarkers({
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   langNotifier.value = AppLang.fromName(await GameStorage.loadLang());
+  final settings = await GameStorage.loadSettings();
+  if (settings != null) {
+    final parts = settings.split('|');
+    if (parts.length == 2) {
+      multiPremoveNotifier.value = parts[0] == '1';
+      saveEnabledNotifier.value = parts[1] == '1';
+    }
+  }
   final appearance = await GameStorage.loadAppearance();
   if (appearance != null) {
     final parts = appearance.split('|');
@@ -331,7 +339,7 @@ class _HomePageState extends State<HomePage> {
                               );
                             },
                           ),
-                          if (_saved != null) ...[
+                          if (_saved != null && saveEnabledNotifier.value) ...[
                             const SizedBox(height: 16),
                             _SavedGameCard(
                               saved: _saved!,
@@ -789,7 +797,7 @@ class _GamePageState extends State<GamePage> {
   /// moves played (or the game already over) there is nothing to save and
   /// the menu opens straight away.
   void _onMenuPressed() {
-    if (_game.sans.isEmpty || _game.isGameOver) {
+    if (_game.sans.isEmpty || _game.isGameOver || !saveEnabledNotifier.value) {
       Navigator.of(context).pop();
     } else {
       setState(() => _showSavePrompt = true);
@@ -949,7 +957,7 @@ class _GamePageState extends State<GamePage> {
                           ),
                         ),
               ),
-            if (_showSavePrompt)
+            if (_showSavePrompt && saveEnabledNotifier.value)
               SavePromptOverlay(
                 moveCount: _game.sans.length,
                 onSave: _saveAndExit,
@@ -1478,68 +1486,17 @@ class _LangToggleButton extends StatelessWidget {
   }
 }
 
-/// Settings gear beside the language toggle: developer credit
-/// and app version.
+/// Settings gear beside the language toggle.
 class _SettingsButton extends StatelessWidget {
   const _SettingsButton();
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        showDialog<void>(
-          context: context,
-          builder:
-              (context) => AlertDialog(
-                backgroundColor: _surface1,
-                title: Text(
-                  tr('settings'),
-                  style: const TextStyle(
-                    color: _ink,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                content: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${tr('developer')}: Khalid Boukadia',
-                      style: const TextStyle(color: _ink, fontSize: 16),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      '${tr('version')}: 2.0.0',
-                      style: const TextStyle(color: _ink, fontSize: 16),
-                    ),
-                  ],
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                      Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const AppearancePage(),
-                        ),
-                      );
-                    },
-                    child: Text(
-                      tr('appearance'),
-                      style: const TextStyle(color: _accent),
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(
-                      tr('menu'),
-                      style: const TextStyle(color: _accent),
-                    ),
-                  ),
-                ],
-              ),
-        );
-      },
+      onTap:
+          () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute<void>(builder: (_) => const SettingsPage())),
       child: Container(
         width: 42,
         height: 42,
@@ -1555,10 +1512,328 @@ class _SettingsButton extends StatelessWidget {
   }
 }
 
-/// Finished games, newest first; tap one to analyse it.
+/// Full settings page; developer/version info last.
+class SettingsPage extends StatefulWidget {
+  const SettingsPage({super.key});
+  @override
+  State<SettingsPage> createState() => _SettingsPageState();
+}
 
-/// Replaying a saved game: board and step arrows only, no
-/// engine analysis running.
+class _SettingsPageState extends State<SettingsPage> {
+  Future<void> _save() => GameStorage.saveSettings(
+    '${multiPremoveNotifier.value ? 1 : 0}|${saveEnabledNotifier.value ? 1 : 0}',
+  );
+
+  Widget _switchRow({
+    required String title,
+    required String subtitle,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      decoration: BoxDecoration(
+        color: _surface1,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _ink.withValues(alpha: 0.07)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    color: _ink.withValues(alpha: 0.55),
+                    fontSize: 13,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Switch(
+            value: value,
+            onChanged: onChanged,
+            activeThumbColor: _onAccent,
+            activeTrackColor: _accent,
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                _HeaderChip(
+                  icon: Icons.arrow_back,
+                  label: tr('menu'),
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr('settings'),
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 20),
+            GestureDetector(
+              onTap:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const AppearancePage(),
+                    ),
+                  ),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: _surface1,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: _ink.withValues(alpha: 0.07)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.palette_outlined, color: _accent),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        tr('appearance'),
+                        style: const TextStyle(
+                          color: _ink,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                    Icon(
+                      langNotifier.value.isRtl
+                          ? Icons.chevron_left
+                          : Icons.chevron_right,
+                      color: _ink.withValues(alpha: 0.5),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _switchRow(
+              title: tr('multiPremove'),
+              subtitle: tr('multiPremoveSub'),
+              value: multiPremoveNotifier.value,
+              onChanged: (v) {
+                setState(() => multiPremoveNotifier.value = v);
+                _save();
+              },
+            ),
+            const SizedBox(height: 12),
+            _switchRow(
+              title: tr('saveGameSetting'),
+              subtitle: tr('saveGameSub'),
+              value: saveEnabledNotifier.value,
+              onChanged: (v) {
+                setState(() => saveEnabledNotifier.value = v);
+                _save();
+              },
+            ),
+            const SizedBox(height: 32),
+            Text(
+              '${tr('developer')}: Khalid Boukadia',
+              style: TextStyle(
+                color: _ink.withValues(alpha: 0.7),
+                fontSize: 15,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '${tr('version')}: 2.0.0',
+              style: TextStyle(
+                color: _ink.withValues(alpha: 0.7),
+                fontSize: 15,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class AppearancePage extends StatefulWidget {
+  const AppearancePage({super.key});
+  @override
+  State<AppearancePage> createState() => _AppearancePageState();
+}
+
+class _AppearancePageState extends State<AppearancePage> {
+  Future<void> _save() => GameStorage.saveAppearance(
+    '${boardThemeNotifier.value}|${pieceSetNotifier.value}',
+  );
+
+  Widget _tile({
+    required bool selected,
+    required Widget child,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: _surface1,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? _accent : _ink.withValues(alpha: 0.15),
+                width: selected ? 3 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: 80,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? _accent : _ink.withValues(alpha: 0.7),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final boards = allBoardThemes;
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                _HeaderChip(
+                  icon: Icons.arrow_back,
+                  label: tr('menu'),
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr('appearance'),
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              '${tr('boardTheme')} · ${boards.length}',
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final entry in boards.entries)
+                  _tile(
+                    selected: boardThemeNotifier.value == entry.key,
+                    label: entry.key,
+                    onTap: () {
+                      setState(() => boardThemeNotifier.value = entry.key);
+                      _save();
+                    },
+                    child: GridView.count(
+                      crossAxisCount: 2,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        ColoredBox(color: entry.value.lightSquare),
+                        ColoredBox(color: entry.value.darkSquare),
+                        ColoredBox(color: entry.value.darkSquare),
+                        ColoredBox(color: entry.value.lightSquare),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            Text(
+              '${tr('pieceSet')} · ${sharechessPieceSets.length}',
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final entry in sharechessPieceSets.entries)
+                  _tile(
+                    selected: pieceSetNotifier.value == entry.key,
+                    label: entry.key,
+                    onTap: () {
+                      setState(() => pieceSetNotifier.value = entry.key);
+                      _save();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Image(image: entry.value[PieceKind.whiteKnight]!),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class ReplayPage extends StatefulWidget {
   const ReplayPage({super.key, required this.movesUci});
 
@@ -1726,159 +2001,6 @@ class _ReplayPageState extends State<ReplayPage> {
 }
 
 /// Board themes and piece sets picker (all sharechess, free).
-class AppearancePage extends StatefulWidget {
-  const AppearancePage({super.key});
-  @override
-  State<AppearancePage> createState() => _AppearancePageState();
-}
-
-class _AppearancePageState extends State<AppearancePage> {
-  Future<void> _save() => GameStorage.saveAppearance(
-    '${boardThemeNotifier.value}|${pieceSetNotifier.value}',
-  );
-
-  Widget _tile({
-    required bool selected,
-    required Widget child,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            decoration: BoxDecoration(
-              color: _surface1,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: selected ? _accent : _ink.withValues(alpha: 0.15),
-                width: selected ? 3 : 1,
-              ),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: child,
-          ),
-          const SizedBox(height: 6),
-          SizedBox(
-            width: 80,
-            child: Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: selected ? _accent : _ink.withValues(alpha: 0.7),
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final boards = allBoardThemes;
-    return Scaffold(
-      backgroundColor: _background,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Row(
-              children: [
-                _HeaderChip(
-                  icon: Icons.arrow_back,
-                  label: tr('menu'),
-                  onTap: () => Navigator.of(context).pop(),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              tr('appearance'),
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 26,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 20),
-            Text(
-              '${tr('boardTheme')} · ${boards.length}',
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final entry in boards.entries)
-                  _tile(
-                    selected: boardThemeNotifier.value == entry.key,
-                    label: entry.key,
-                    onTap: () {
-                      setState(() => boardThemeNotifier.value = entry.key);
-                      _save();
-                    },
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        ColoredBox(color: entry.value.lightSquare),
-                        ColoredBox(color: entry.value.darkSquare),
-                        ColoredBox(color: entry.value.darkSquare),
-                        ColoredBox(color: entry.value.lightSquare),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Text(
-              '${tr('pieceSet')} · ${sharechessPieceSets.length}',
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final entry in sharechessPieceSets.entries)
-                  _tile(
-                    selected: pieceSetNotifier.value == entry.key,
-                    label: entry.key,
-                    onTap: () {
-                      setState(() => pieceSetNotifier.value = entry.key);
-                      _save();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Image(image: entry.value[PieceKind.whiteKnight]!),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
 
@@ -3189,24 +3311,34 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   /// Plays the queued premove the instant my turn starts, chess.com
   /// style; a premove the friend's move made illegal is cancelled.
   Move? _lastPremove;
+  final List<Move> _premoveQueue = [];
 
   /// The owner's chess.com premove sound, when a premove is queued.
   void _premoveSound() {
     final premove = _controller.premove;
     if (premove != null && premove != _lastPremove) {
       BoardSound.play('premove');
+      if (multiPremoveNotifier.value && !_premoveQueue.contains(premove)) {
+        _premoveQueue.add(premove);
+      }
     }
     _lastPremove = premove;
   }
 
   void _tryPremove() {
-    final premove = _controller.premove;
+    final premove =
+        _premoveQueue.isNotEmpty
+            ? _premoveQueue.removeAt(0)
+            : _controller.premove;
     if (premove == null) {
       return;
     }
-    _controller.premove = null;
+    _controller.premove = _premoveQueue.isNotEmpty ? _premoveQueue.first : null;
     if (!_isOver && _game.turn == _mySide && _game.position.isLegal(premove)) {
       _onMove(premove);
+    } else {
+      _premoveQueue.clear();
+      _controller.premove = null;
     }
   }
 
@@ -4179,24 +4311,34 @@ class _AiGamePageState extends State<AiGamePage> {
   /// chess.com style; a premove the engine's reply made illegal is
   /// simply cancelled.
   Move? _lastPremove;
+  final List<Move> _premoveQueue = [];
 
   /// The owner's chess.com premove sound, when a premove is queued.
   void _premoveSound() {
     final premove = _controller.premove;
     if (premove != null && premove != _lastPremove) {
       BoardSound.play('premove');
+      if (multiPremoveNotifier.value && !_premoveQueue.contains(premove)) {
+        _premoveQueue.add(premove);
+      }
     }
     _lastPremove = premove;
   }
 
   void _tryPremove() {
-    final premove = _controller.premove;
+    final premove =
+        _premoveQueue.isNotEmpty
+            ? _premoveQueue.removeAt(0)
+            : _controller.premove;
     if (premove == null) {
       return;
     }
-    _controller.premove = null;
+    _controller.premove = _premoveQueue.isNotEmpty ? _premoveQueue.first : null;
     if (!_isOver && _game.turn == _human && _game.position.isLegal(premove)) {
       _onMove(premove);
+    } else {
+      _premoveQueue.clear();
+      _controller.premove = null;
     }
   }
 
