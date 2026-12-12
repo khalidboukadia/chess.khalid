@@ -673,13 +673,16 @@ class _GamePageState extends State<GamePage> {
     _mineWins = DateTime.now().microsecond.isEven;
     gameBoardOverride = _mineWins ? boardThemeNotifier.value : _otherBoard;
     gamePiecesOverride = _mineWins ? pieceSetNotifier.value : _otherPieces;
-    Future<void>.delayed(const Duration(milliseconds: 3200), () {
+    _showcaseTimer = Timer(const Duration(milliseconds: 3200), () {
       if (mounted) setState(() => _themeShowcase = false);
     });
   }
 
   @override
   void dispose() {
+    _showcaseTimer?.cancel();
+    gameBoardOverride = null;
+    gamePiecesOverride = null;
     _resultTimer?.cancel();
     _controller.dispose();
     _historyController.dispose();
@@ -725,6 +728,7 @@ class _GamePageState extends State<GamePage> {
   bool _resultArmed = false;
   int _resultSerial = 0;
   bool _themeShowcase = true;
+  Timer? _showcaseTimer;
   late final String _otherBoard;
   late final String _otherPieces;
   late final bool _mineWins;
@@ -2721,7 +2725,7 @@ class _LobbyPageState extends State<LobbyPage> {
                 FilledButton.icon(
                   onPressed: () => _join(),
                   icon: const Icon(Icons.search, size: 20),
-                  label: Text(tr('joinRoom')),
+                  label: Text(tr('joinGame')),
                   style: FilledButton.styleFrom(
                     backgroundColor: _surface2,
                     foregroundColor: _ink,
@@ -4523,7 +4527,7 @@ class _AiGamePageState extends State<AiGamePage> {
     _mineWins = DateTime.now().microsecond.isEven;
     gameBoardOverride = _mineWins ? boardThemeNotifier.value : _otherBoard;
     gamePiecesOverride = _mineWins ? pieceSetNotifier.value : _otherPieces;
-    Future<void>.delayed(const Duration(milliseconds: 3200), () {
+    _showcaseTimer = Timer(const Duration(milliseconds: 3200), () {
       if (mounted) {
         setState(() => _themeShowcase = false);
         if (_game.turn == _engineSide && !_game.isGameOver) {
@@ -4535,6 +4539,9 @@ class _AiGamePageState extends State<AiGamePage> {
 
   @override
   void dispose() {
+    _showcaseTimer?.cancel();
+    gameBoardOverride = null;
+    gamePiecesOverride = null;
     _resultTimer?.cancel();
     _controller.removeListener(_premoveSound);
     _controller.dispose();
@@ -4582,6 +4589,7 @@ class _AiGamePageState extends State<AiGamePage> {
   bool _resultArmed = false;
   int _resultSerial = 0;
   bool _themeShowcase = true;
+  Timer? _showcaseTimer;
   late final String _otherBoard;
   late final String _otherPieces;
   late final bool _mineWins;
