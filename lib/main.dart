@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'engine.dart';
 import 'game.dart';
 import 'lan.dart';
+import 'online.dart';
 
 import 'puzzle_journey.dart';
 import 'sound.dart';
@@ -297,6 +298,23 @@ class _HomePageState extends State<HomePage> {
                               Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) => const LobbyPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          _ListCard(
+                            leading: const Icon(
+                              Icons.public,
+                              color: _accent,
+                              size: 24,
+                            ),
+                            title: tr('onlineMulti'),
+                            subtitle: tr('onlineMultiSub'),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const OnlineLobbyPage(),
                                 ),
                               );
                             },
@@ -2312,6 +2330,179 @@ class _TwoPhonesCard extends StatelessWidget {
   }
 }
 
+/// Online lobby: create a private room and share its code, or
+/// join a friend's room with his code. Internet only; the game
+/// itself is the same page as two-phone LAN play.
+class OnlineLobbyPage extends StatefulWidget {
+  const OnlineLobbyPage({super.key});
+  @override
+  State<OnlineLobbyPage> createState() => _OnlineLobbyPageState();
+}
+
+class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
+  final TextEditingController _code = TextEditingController();
+  int _clockMinutes = 0;
+  String? _myCode;
+  String _status = '';
+
+  String get _theme => '${boardThemeNotifier.value}|${pieceSetNotifier.value}';
+
+  Future<void> _create() async {
+    if (!onlineConfigured) {
+      setState(() => _status = tr('onlineSoon'));
+      return;
+    }
+    final code = newRoomCode();
+    final room = OnlineRoom(code, isHost: true);
+    setState(() {
+      _myCode = code;
+      _status = tr('shareCode');
+    });
+    await room.create(theme: _theme, clock: _clockMinutes);
+    final guest = await room.waitGuestTheme();
+    if (!mounted || guest == null) return;
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder:
+            (_) => OnlineGamePage(
+              mySide: Side.white,
+              clockMinutes: _clockMinutes,
+              room: room,
+            ),
+      ),
+    );
+  }
+
+  Future<void> _join() async {
+    if (!onlineConfigured) {
+      setState(() => _status = tr('onlineSoon'));
+      return;
+    }
+    final code = _code.text.trim().toUpperCase();
+    if (code.isEmpty) return;
+    final room = OnlineRoom(code, isHost: false);
+    final joined = await room.join(theme: _theme);
+    if (!mounted) return;
+    if (joined == null) {
+      setState(() => _status = tr('roomNotFound'));
+      return;
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute<void>(
+        builder:
+            (_) => OnlineGamePage(
+              mySide: Side.black,
+              clockMinutes: joined.clock,
+              room: room,
+            ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                _HeaderChip(
+                  icon: Icons.arrow_back,
+                  label: tr('menu'),
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr('onlineMulti'),
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              tr('clockQuestion'),
+              style: const TextStyle(color: _ink, fontSize: 16),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                for (final minutes in [0, 10])
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 10),
+                    child: ChoiceChip(
+                      label: Text(minutes == 0 ? tr('noClock') : '10 min'),
+                      selected: _clockMinutes == minutes,
+                      onSelected:
+                          (_) => setState(() => _clockMinutes = minutes),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _create,
+              style: FilledButton.styleFrom(
+                backgroundColor: _accent,
+                foregroundColor: _onAccent,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+              child: Text(tr('createRoom')),
+            ),
+            if (_myCode != null) ...[
+              const SizedBox(height: 16),
+              Center(
+                child: Text(
+                  _myCode!,
+                  style: const TextStyle(
+                    color: _accent,
+                    fontSize: 40,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 6,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 32),
+            TextField(
+              controller: _code,
+              textCapitalization: TextCapitalization.characters,
+              style: const TextStyle(color: _ink, letterSpacing: 4),
+              decoration: InputDecoration(
+                labelText: tr('roomCode'),
+                labelStyle: TextStyle(color: _ink.withValues(alpha: 0.6)),
+              ),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton(
+              onPressed: _join,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _accent,
+                padding: const EdgeInsets.symmetric(vertical: 16),
+              ),
+              child: Text(tr('joinRoom')),
+            ),
+            if (_status.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Text(
+                _status,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: _ink.withValues(alpha: 0.7)),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The two-phone lobby: one player hosts (White), the other joins (Black).
 /// The phones find each other by themselves — tap and play.
 class LobbyPage extends StatefulWidget {
@@ -2530,7 +2721,7 @@ class _LobbyPageState extends State<LobbyPage> {
                 FilledButton.icon(
                   onPressed: () => _join(),
                   icon: const Icon(Icons.search, size: 20),
-                  label: Text(tr('joinGame')),
+                  label: Text(tr('joinRoom')),
                   style: FilledButton.styleFrom(
                     backgroundColor: _surface2,
                     foregroundColor: _ink,
@@ -3127,7 +3318,11 @@ class OnlineGamePage extends StatefulWidget {
     required this.mySide,
     this.debugMoves,
     this.clockMinutes = 0,
+    this.room,
   });
+
+  /// Online room when playing over the internet; null = LAN.
+  final OnlineRoom? room;
 
   /// Minutes per player chosen by the host; 0 = no clock.
   final int clockMinutes;
@@ -3144,6 +3339,16 @@ class OnlineGamePage extends StatefulWidget {
 
 class _OnlineGamePageState extends State<OnlineGamePage> {
   final LanBridge _bridge = LanBridge.instance;
+
+  void _sendRaw(String text) {
+    final room = widget.room;
+    if (room != null) {
+      room.send(text);
+    } else {
+      _bridge.sendRaw(text);
+    }
+  }
+
   StreamSubscription<LanEvent>? _sub;
   LocalGame _game = LocalGame();
   late final ChessboardController _controller;
@@ -3187,16 +3392,17 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     _game = LocalGame.fromMoves(widget.debugMoves ?? const []);
     if (widget.clockMinutes > 0) {
       _setClock(widget.clockMinutes * 60 * 1000);
-      _bridge.sendRaw('clock:${widget.clockMinutes}');
+      _sendRaw('clock:${widget.clockMinutes}');
     }
     if (widget.debugMoves == null) {
-      _bridge.sendRaw(
-        'theme:${boardThemeNotifier.value}|${pieceSetNotifier.value}',
-      );
+      _sendRaw('theme:${boardThemeNotifier.value}|${pieceSetNotifier.value}');
     }
     _controller = ChessboardController(game: _buildGameData());
     _controller.addListener(_premoveSound);
     _sub = _bridge.events.listen(_onEvent);
+    widget.room?.messages.listen(
+      (raw) => _onEvent(LanEvent('payload', text: raw)),
+    );
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
     StockfishEngine.ensureStarted();
@@ -3437,9 +3643,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       if (_isOver) {
         _armResultEffect();
       }
-      _bridge.send(MovesMessage(_game.movesUci));
+      _sendRaw(encodeMoves(_game.movesUci));
       if (_clockMs > 0) {
-        _bridge.sendRaw('times:$_whiteMs,$_blackMs');
+        _sendRaw('times:$_whiteMs,$_blackMs');
       }
     }
   }
@@ -3478,7 +3684,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               final pieces = mine ? pieceSetNotifier.value : parts[1];
               gameBoardOverride = board;
               gamePiecesOverride = pieces;
-              _bridge.sendRaw('pick:$board|$pieces');
+              _sendRaw('pick:$board|$pieces');
             }
           }
           return;
@@ -3632,14 +3838,14 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       return;
     }
     _controller.premove = null;
-    _bridge.send(const ResignMessage());
+    _sendRaw('resign');
     setState(() => _resignedBy = _mySide);
     _armResultEffect();
     BoardSound.play(BoardSound.endSound(winner: _winner, perspective: _mySide));
   }
 
   void _rematch() {
-    _bridge.send(const RestartMessage());
+    _sendRaw('restart');
     _swapSidesAndRestart();
   }
 
@@ -3698,7 +3904,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   }
 
   Future<void> _leave() async {
-    await _bridge.send(const ByeMessage());
+    _sendRaw('bye');
     await _bridge.stopAll();
     if (mounted) {
       Navigator.of(context).pop();
