@@ -4,6 +4,8 @@ import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'appearance_data.dart';
+
 /// Board visual effects in the chess.com style, as the owner asked
 /// (2026-12-10, from his reference screenshots):
 ///
@@ -36,11 +38,32 @@ const Color kingDrawColor = Color(0xFF6E7F8D);
 /// The owner asked for the chess.com look exactly (2026-12-10).
 const Color premoveColor = Color(0x80E53935);
 
+/// Chosen board theme and piece set (Settings > Appearance).
+/// All sharechess boards and piece sets, free.
+final ValueNotifier<String> boardThemeNotifier = ValueNotifier('brown');
+final ValueNotifier<String> pieceSetNotifier = ValueNotifier('cburnett');
+
+Map<String, ChessboardColorScheme> get allBoardThemes => {
+  'brown': ChessboardColorScheme.brown,
+  'green': ChessboardColorScheme.green,
+  'blue': ChessboardColorScheme.blue,
+  ...sharechessBoards,
+};
+
+ChessboardColorScheme get currentBoardScheme =>
+    allBoardThemes[boardThemeNotifier.value] ?? ChessboardColorScheme.brown;
+
+PieceAssets get currentPieceAssets =>
+    pieceSetNotifier.value == 'cburnett'
+        ? PieceSet.cburnett.assets
+        : sharechessPieceSets[pieceSetNotifier.value] ??
+            PieceSet.cburnett.assets;
+
 ChessboardColorScheme qualityTintScheme(Color? color) {
   if (color == null) {
-    return ChessboardColorScheme.brown.copyWith(validPremoves: premoveColor);
+    return currentBoardScheme.copyWith(validPremoves: premoveColor);
   }
-  return ChessboardColorScheme.brown.copyWith(
+  return currentBoardScheme.copyWith(
     lastMove: const HighlightDetails(solidColor: Color(0x00000000)),
     validPremoves: premoveColor,
   );

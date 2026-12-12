@@ -829,6 +829,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 size: boardSize,
                 orientation: _orientation,
                 settings: ChessboardSettings(
+                  pieceAssets: currentPieceAssets,
                   // The shown move's from/to squares take its class
                   // colour, same as the badge on its landing square.
                   colorScheme: qualityTintScheme(

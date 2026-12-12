@@ -90,6 +90,20 @@ class GameStorage {
   }
 
   /// The stored UI language name, or null when none was chosen.
+  static Future<void> saveAppearance(String value) async {
+    try {
+      await _channel.invokeMethod<void>('saveAppearance', value);
+    } catch (_) {}
+  }
+
+  static Future<String?> loadAppearance() async {
+    try {
+      return await _channel.invokeMethod<String>('loadAppearance');
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<String?> loadLang() async {
     try {
       return await _channel.invokeMethod<String>('loadLang');

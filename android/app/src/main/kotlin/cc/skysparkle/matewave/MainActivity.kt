@@ -173,6 +173,14 @@ class MainActivity : FlutterActivity() {
                         result.success(null)
                     }
                     "loadLang" -> result.success(prefs.getString("ui_lang", null))
+                    "saveAppearance" -> {
+                        prefs.edit()
+                            .putString("appearance", call.arguments as? String)
+                            .apply()
+                        result.success(null)
+                    }
+                    "loadAppearance" ->
+                        result.success(prefs.getString("appearance", null))
                     "saveSolved" -> {
                         prefs.edit()
                             .putString("solved_puzzles", call.arguments as? String)

@@ -506,6 +506,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
                           size: constraints.maxWidth,
                           orientation: solver,
                           settings: ChessboardSettings(
+                            pieceAssets: currentPieceAssets,
                             enablePremoves: false,
                             drawShape: const DrawShapeOptions(enable: false),
                             animationDuration: const Duration(

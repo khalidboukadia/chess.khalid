@@ -14,6 +14,7 @@ import 'puzzle_journey.dart';
 import 'sound.dart';
 import 'stockfish.dart';
 import 'analysis.dart';
+import 'appearance_data.dart';
 import 'board_effects.dart';
 import 'board_entry.dart';
 import 'l10n.dart';
@@ -63,6 +64,14 @@ Widget _kingMarkers({
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   langNotifier.value = AppLang.fromName(await GameStorage.loadLang());
+  final appearance = await GameStorage.loadAppearance();
+  if (appearance != null) {
+    final parts = appearance.split('|');
+    if (parts.length == 2) {
+      boardThemeNotifier.value = parts[0];
+      pieceSetNotifier.value = parts[1];
+    }
+  }
   runApp(const MatewaveApp());
 }
 
@@ -366,7 +375,7 @@ class _LocalChessCardState extends State<_LocalChessCard> {
 
   @override
   Widget build(BuildContext context) {
-    final assets = PieceSet.cburnettAssets;
+    final assets = currentPieceAssets;
     return GestureDetector(
       onTapDown: (_) => _setScale(0.97),
       onTapUp: (_) => _setScale(1),
@@ -820,6 +829,7 @@ class _GamePageState extends State<GamePage> {
   @override
   Widget build(BuildContext context) {
     final settings = ChessboardSettings(
+      pieceAssets: currentPieceAssets,
       // Lichess' own look: brown board, cburnett pieces (the package defaults),
       // pieces of the far player turned to face them, no premoves or drawing
       // in a face-to-face game. The last-move squares take the graded
@@ -1506,6 +1516,20 @@ class _SettingsButton extends StatelessWidget {
                 ),
                 actions: [
                   TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                      Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AppearancePage(),
+                        ),
+                      );
+                    },
+                    child: Text(
+                      tr('appearance'),
+                      style: const TextStyle(color: _accent),
+                    ),
+                  ),
+                  TextButton(
                     onPressed: () => Navigator.of(context).pop(),
                     child: Text(
                       tr('menu'),
@@ -1641,7 +1665,8 @@ class _ReplayPageState extends State<ReplayPage> {
                   controller: _controller,
                   size: constraints.maxWidth,
                   orientation: Side.white,
-                  settings: const ChessboardSettings(
+                  settings: ChessboardSettings(
+                    pieceAssets: currentPieceAssets,
                     enablePremoves: false,
                     drawShape: DrawShapeOptions(enable: false),
                     animationDuration: Duration(milliseconds: 200),
@@ -1693,6 +1718,160 @@ class _ReplayPageState extends State<ReplayPage> {
               ],
             ),
             const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Board themes and piece sets picker (all sharechess, free).
+class AppearancePage extends StatefulWidget {
+  const AppearancePage({super.key});
+  @override
+  State<AppearancePage> createState() => _AppearancePageState();
+}
+
+class _AppearancePageState extends State<AppearancePage> {
+  Future<void> _save() => GameStorage.saveAppearance(
+    '${boardThemeNotifier.value}|${pieceSetNotifier.value}',
+  );
+
+  Widget _tile({
+    required bool selected,
+    required Widget child,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              color: _surface1,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: selected ? _accent : _ink.withValues(alpha: 0.15),
+                width: selected ? 3 : 1,
+              ),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: child,
+          ),
+          const SizedBox(height: 6),
+          SizedBox(
+            width: 80,
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: selected ? _accent : _ink.withValues(alpha: 0.7),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final boards = allBoardThemes;
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Row(
+              children: [
+                _HeaderChip(
+                  icon: Icons.arrow_back,
+                  label: tr('menu'),
+                  onTap: () => Navigator.of(context).pop(),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              tr('appearance'),
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 26,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 20),
+            Text(
+              '${tr('boardTheme')} · ${boards.length}',
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final entry in boards.entries)
+                  _tile(
+                    selected: boardThemeNotifier.value == entry.key,
+                    label: entry.key,
+                    onTap: () {
+                      setState(() => boardThemeNotifier.value = entry.key);
+                      _save();
+                    },
+                    child: GridView.count(
+                      crossAxisCount: 2,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        ColoredBox(color: entry.value.lightSquare),
+                        ColoredBox(color: entry.value.darkSquare),
+                        ColoredBox(color: entry.value.darkSquare),
+                        ColoredBox(color: entry.value.lightSquare),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            Text(
+              '${tr('pieceSet')} · ${sharechessPieceSets.length}',
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final entry in sharechessPieceSets.entries)
+                  _tile(
+                    selected: pieceSetNotifier.value == entry.key,
+                    label: entry.key,
+                    onTap: () {
+                      setState(() => pieceSetNotifier.value = entry.key);
+                      _save();
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: Image(image: entry.value[PieceKind.whiteKnight]!),
+                    ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),
@@ -2365,6 +2544,7 @@ class _SpectatorPageState extends State<SpectatorPage> {
                   size: size,
                   orientation: Side.white,
                   settings: ChessboardSettings(
+                    pieceAssets: currentPieceAssets,
                     colorScheme: qualityTintScheme(opponentMoveColor),
                     enablePremoves: false,
                     drawShape: const DrawShapeOptions(enable: false),
@@ -2961,6 +3141,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   @override
   Widget build(BuildContext context) {
     final settings = ChessboardSettings(
+      pieceAssets: currentPieceAssets,
       // Separate phones: every piece faces the player holding the phone,
       // and your own colour is always at the bottom of your screen.
       // Premoves work the chess.com way: queue a move during the
@@ -3851,6 +4032,7 @@ class _AiGamePageState extends State<AiGamePage> {
   @override
   Widget build(BuildContext context) {
     final settings = ChessboardSettings(
+      pieceAssets: currentPieceAssets,
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),

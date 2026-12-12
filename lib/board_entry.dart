@@ -180,7 +180,7 @@ class _PieceEntryOverlayState extends State<PieceEntryOverlay>
     final left = piece.from.dx + (piece.target.left - piece.from.dx) * eased;
     final top = piece.from.dy + (piece.target.top - piece.from.dy) * eased;
     Widget image = Image(
-      image: PieceSet.cburnettAssets[piece.kind]!,
+      image: currentPieceAssets[piece.kind]!,
       width: square,
       height: square,
       filterQuality: FilterQuality.medium,
