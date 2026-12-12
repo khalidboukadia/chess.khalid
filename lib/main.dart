@@ -1674,6 +1674,8 @@ class AppearancePage extends StatefulWidget {
 }
 
 class _AppearancePageState extends State<AppearancePage> {
+  bool _showPieces = false;
+
   Future<void> _save() => GameStorage.saveAppearance(
     '${boardThemeNotifier.value}|${pieceSetNotifier.value}',
   );
@@ -1751,69 +1753,115 @@ class _AppearancePageState extends State<AppearancePage> {
               ),
             ),
             const SizedBox(height: 20),
-            Text(
-              '${tr('boardTheme')} · ${boards.length}',
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: _surface1,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  for (final pieces in [false, true])
+                    Expanded(
+                      child: GestureDetector(
+                        onTap: () => setState(() => _showPieces = pieces),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(vertical: 10),
+                          decoration: BoxDecoration(
+                            color:
+                                _showPieces == pieces
+                                    ? _accent
+                                    : Colors.transparent,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            pieces
+                                ? '${tr('pieceSet')} · ${sharechessPieceSets.length}'
+                                : '${tr('boardTheme')} · ${boards.length}',
+                            style: TextStyle(
+                              color:
+                                  _showPieces == pieces
+                                      ? _onAccent
+                                      : _ink.withValues(alpha: 0.7),
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final entry in boards.entries)
-                  _tile(
-                    selected: boardThemeNotifier.value == entry.key,
-                    label: entry.key,
-                    onTap: () {
-                      setState(() => boardThemeNotifier.value = entry.key);
-                      _save();
-                    },
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        ColoredBox(color: entry.value.lightSquare),
-                        ColoredBox(color: entry.value.darkSquare),
-                        ColoredBox(color: entry.value.darkSquare),
-                        ColoredBox(color: entry.value.lightSquare),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 28),
-            Text(
-              '${tr('pieceSet')} · ${sharechessPieceSets.length}',
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
+            const SizedBox(height: 16),
+            if (!_showPieces) ...[
+              Text(
+                '${tr('boardTheme')} · ${boards.length}',
+                style: const TextStyle(
+                  color: _ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                for (final entry in sharechessPieceSets.entries)
-                  _tile(
-                    selected: pieceSetNotifier.value == entry.key,
-                    label: entry.key,
-                    onTap: () {
-                      setState(() => pieceSetNotifier.value = entry.key);
-                      _save();
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.all(8),
-                      child: Image(image: entry.value[PieceKind.blackKnight]!),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final entry in boards.entries)
+                    _tile(
+                      selected: boardThemeNotifier.value == entry.key,
+                      label: entry.key,
+                      onTap: () {
+                        setState(() => boardThemeNotifier.value = entry.key);
+                        _save();
+                      },
+                      child: GridView.count(
+                        crossAxisCount: 2,
+                        physics: const NeverScrollableScrollPhysics(),
+                        children: [
+                          ColoredBox(color: entry.value.lightSquare),
+                          ColoredBox(color: entry.value.darkSquare),
+                          ColoredBox(color: entry.value.darkSquare),
+                          ColoredBox(color: entry.value.lightSquare),
+                        ],
+                      ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
+            ],
+            if (_showPieces) ...[
+              Text(
+                '${tr('pieceSet')} · ${sharechessPieceSets.length}',
+                style: const TextStyle(
+                  color: _ink,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final entry in sharechessPieceSets.entries)
+                    _tile(
+                      selected: pieceSetNotifier.value == entry.key,
+                      label: entry.key,
+                      onTap: () {
+                        setState(() => pieceSetNotifier.value = entry.key);
+                        _save();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Image(
+                          image: entry.value[PieceKind.blackKnight]!,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
