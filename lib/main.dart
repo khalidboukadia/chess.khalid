@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'engine.dart';
@@ -2470,6 +2471,20 @@ class _OnlineLobbyPageState extends State<OnlineLobbyPage> {
                     fontWeight: FontWeight.w700,
                     letterSpacing: 6,
                   ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Center(
+                child: OutlinedButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: _myCode!));
+                    if (mounted) {
+                      setState(() => _status = tr('codeCopied'));
+                    }
+                  },
+                  icon: const Icon(Icons.copy, size: 18),
+                  label: Text(tr('copyCode')),
+                  style: OutlinedButton.styleFrom(foregroundColor: _accent),
                 ),
               ),
             ],
