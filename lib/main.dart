@@ -16,7 +16,6 @@ import 'stockfish.dart';
 import 'analysis.dart';
 import 'appearance_data.dart';
 import 'board_effects.dart';
-import 'board_entry.dart';
 import 'l10n.dart';
 import 'storage.dart';
 
@@ -683,7 +682,6 @@ class _GamePageState extends State<GamePage> {
   Timer? _liveTimer;
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
-  bool _entryDone = false;
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -846,7 +844,7 @@ class _GamePageState extends State<GamePage> {
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
       pieceOrientationBehavior: PieceOrientationBehavior.opponentUpsideDown,
-      blindfoldMode: !_entryDone,
+      blindfoldMode: false,
       enablePremoves: false,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -916,16 +914,6 @@ class _GamePageState extends State<GamePage> {
                               boardSize: boardSize,
                               orientation: orientation,
                               serial: _resultSerial,
-                            ),
-                          if (!_entryDone)
-                            Positioned.fill(
-                              child: PieceEntryOverlay(
-                                boardSize: boardSize,
-                                orientation: orientation,
-                                fen: _game.position.fen,
-                                rotateTopPieces: true,
-                                onDone: () => setState(() => _entryDone = true),
-                              ),
                             ),
                         ],
                       ),
@@ -2795,9 +2783,39 @@ class _ThemeShowcaseState extends State<ThemeShowcase>
   String get peerPieces => widget.peerPieces;
   Side get mySide => widget.mySide;
 
+  PieceAssets _assetsFor(String pieces) =>
+      pieces == 'cburnett'
+          ? PieceSet.cburnett.assets
+          : sharechessPieceSets[pieces] ?? PieceSet.cburnett.assets;
+
+  List<PieceKind> _backRank(bool top) {
+    final black = top ? mySide == Side.white : mySide == Side.black;
+    return black
+        ? const [
+          PieceKind.blackRook,
+          PieceKind.blackKnight,
+          PieceKind.blackBishop,
+          PieceKind.blackQueen,
+          PieceKind.blackKing,
+          PieceKind.blackBishop,
+          PieceKind.blackKnight,
+          PieceKind.blackRook,
+        ]
+        : const [
+          PieceKind.whiteRook,
+          PieceKind.whiteKnight,
+          PieceKind.whiteBishop,
+          PieceKind.whiteQueen,
+          PieceKind.whiteKing,
+          PieceKind.whiteBishop,
+          PieceKind.whiteKnight,
+          PieceKind.whiteRook,
+        ];
+  }
+
   /// Full board squares only: the entering pieces are the pieces,
   /// no static copies underneath.
-  Widget _boardSquares(String board) {
+  Widget _boardSquares(String board, {String? pieces, bool top = true}) {
     final scheme = allBoardThemes[board] ?? ChessboardColorScheme.brown;
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2820,6 +2838,32 @@ class _ThemeShowcaseState extends State<ThemeShowcase>
                               : scheme.darkSquare,
                     ),
                   ),
+              if (pieces != null)
+                for (var c = 0; c < 8; c++) ...[
+                  Positioned(
+                    left: c * sq,
+                    top: top ? 0 : sq * 7,
+                    width: sq,
+                    height: sq,
+                    child: Image(image: _assetsFor(pieces)[_backRank(top)[c]]!),
+                  ),
+                  Positioned(
+                    left: c * sq,
+                    top: top ? sq : sq * 6,
+                    width: sq,
+                    height: sq,
+                    child: Image(
+                      image:
+                          _assetsFor(pieces)[top
+                              ? (mySide == Side.white
+                                  ? PieceKind.blackPawn
+                                  : PieceKind.whitePawn)
+                              : (mySide == Side.white
+                                  ? PieceKind.whitePawn
+                                  : PieceKind.blackPawn)]!,
+                    ),
+                  ),
+                ],
             ],
           ),
         );
@@ -2851,7 +2895,11 @@ class _ThemeShowcaseState extends State<ThemeShowcase>
                       MediaQuery.of(context).size.width /
                       2,
                 ),
-                child: _boardSquares(widget.mineWins ? peerBoard : myBoard),
+                child: _boardSquares(
+                  widget.mineWins ? peerBoard : myBoard,
+                  pieces: widget.mineWins ? peerPieces : myPieces,
+                  top: widget.mineWins,
+                ),
               ),
               Positioned.fill(
                 child: LayoutBuilder(
@@ -2875,6 +2923,8 @@ class _ThemeShowcaseState extends State<ThemeShowcase>
                               maxHeight: constraints.maxHeight,
                               child: _boardSquares(
                                 widget.mineWins ? myBoard : peerBoard,
+                                pieces: widget.mineWins ? myPieces : peerPieces,
+                                top: !widget.mineWins,
                               ),
                             ),
                           ),
@@ -3039,7 +3089,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   Timer? _liveTimer;
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
-  bool _entryDone = false;
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -3512,7 +3561,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             ? (_boardHighlights().isEmpty ? null : opponentMoveColor)
             : classColor(_liveVerdict!.cls),
       ),
-      blindfoldMode: !_entryDone,
+      blindfoldMode: false,
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -3576,17 +3625,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                                 orientation: _mySide,
                                 serial: _resultSerial,
                               ),
-                            if (!_entryDone)
-                              Positioned.fill(
-                                child: PieceEntryOverlay(
-                                  boardSize: boardSize,
-                                  orientation: _mySide,
-                                  fen: _game.position.fen,
-                                  rotateTopPieces: false,
-                                  onDone:
-                                      () => setState(() => _entryDone = true),
-                                ),
-                              ),
                           ],
                         ),
                       ),
@@ -3608,20 +3646,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                     mineWins:
                         gameBoardOverride == boardThemeNotifier.value &&
                         gamePiecesOverride == pieceSetNotifier.value,
-                  ),
-                ),
-              if (_showcase && _peerBoard != null && !_entryDone)
-                Center(
-                  child: SizedBox(
-                    width: MediaQuery.of(context).size.width,
-                    height: MediaQuery.of(context).size.width,
-                    child: PieceEntryOverlay(
-                      boardSize: MediaQuery.of(context).size.width,
-                      orientation: _mySide,
-                      fen: _game.position.fen,
-                      rotateTopPieces: false,
-                      onDone: () => setState(() => _entryDone = true),
-                    ),
                   ),
                 ),
               if (_peerLeft && !_isOver)
@@ -4068,8 +4092,9 @@ class _AiGamePageState extends State<AiGamePage> {
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
     StockfishEngine.ensureStarted();
-    // The engine's first move (human playing Black) waits for the
-    // piece entry animation; its onDone starts the engine turn.
+    if (_game.turn == _engineSide) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _engineTurn());
+    }
   }
 
   @override
@@ -4112,7 +4137,6 @@ class _AiGamePageState extends State<AiGamePage> {
   Timer? _liveTimer;
   LiveVerdict? _liveVerdict;
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
-  bool _entryDone = false;
   int _liveToken = 0;
 
   /// Game-result king markers: when the game ends they play on the
@@ -4433,7 +4457,7 @@ class _AiGamePageState extends State<AiGamePage> {
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
-      blindfoldMode: !_entryDone,
+      blindfoldMode: false,
       // Premoves the chess.com way, while the engine thinks.
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
@@ -4497,22 +4521,6 @@ class _AiGamePageState extends State<AiGamePage> {
                               boardSize: boardSize,
                               orientation: _human,
                               serial: _resultSerial,
-                            ),
-                          if (!_entryDone)
-                            Positioned.fill(
-                              child: PieceEntryOverlay(
-                                boardSize: boardSize,
-                                orientation: _human,
-                                fen: _game.position.fen,
-                                rotateTopPieces: false,
-                                onDone: () {
-                                  setState(() => _entryDone = true);
-                                  if (_game.turn == _engineSide &&
-                                      !_game.isGameOver) {
-                                    _engineTurn();
-                                  }
-                                },
-                              ),
                             ),
                         ],
                       ),

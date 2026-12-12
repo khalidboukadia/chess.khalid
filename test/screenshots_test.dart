@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:matewave/analysis.dart';
 import 'package:matewave/board_effects.dart';
-import 'package:matewave/board_entry.dart';
 import 'package:matewave/book.dart';
 import 'package:matewave/engine.dart';
 import 'package:matewave/l10n.dart';
@@ -656,74 +655,5 @@ void main() {
       ),
       '21-premove',
     );
-  });
-
-  catalogue('piece entry animation', (tester) async {
-    tester.view.physicalSize = const Size(720, 1560);
-    tester.view.devicePixelRatio = 2.0;
-    addTearDown(tester.view.reset);
-    final controller = ChessboardController(
-      game: const GameData(
-        fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-        playerSide: PlayerSide.none,
-        validMoves: {},
-        sideToMove: Side.white,
-      ),
-    );
-    addTearDown(controller.dispose);
-    const boardSize = 360.0;
-    await tester.pumpWidget(
-      themed(
-        Scaffold(
-          body: Center(
-            child: SizedBox(
-              width: boardSize,
-              height: boardSize,
-              child: Stack(
-                children: [
-                  Chessboard(
-                    controller: controller,
-                    size: boardSize,
-                    orientation: Side.white,
-                    settings: const ChessboardSettings(
-                      blindfoldMode: true,
-                      pieceOrientationBehavior:
-                          PieceOrientationBehavior.opponentUpsideDown,
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: PieceEntryOverlay(
-                      boardSize: boardSize,
-                      orientation: Side.white,
-                      fen:
-                          'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
-                      rotateTopPieces: true,
-                      seed: 7,
-                      onDone: () {},
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump(const Duration(milliseconds: 200));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('screenshots/22-entry-200ms.png'),
-    );
-    await tester.pump(const Duration(milliseconds: 250));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('screenshots/23-entry-450ms.png'),
-    );
-    await tester.pump(const Duration(milliseconds: 300));
-    await expectLater(
-      find.byType(MaterialApp),
-      matchesGoldenFile('screenshots/24-entry-750ms.png'),
-    );
-    await tester.pump(const Duration(milliseconds: 400));
   });
 }
