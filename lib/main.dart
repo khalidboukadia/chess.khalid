@@ -274,98 +274,96 @@ class _HomePageState extends State<HomePage> {
                               _LangToggleButton(),
                             ],
                           ),
-                          const SizedBox(height: 8),
+                          const Spacer(),
                           Image.asset(
                             'assets/app_icon.png',
-                            width: 96,
-                            height: 96,
+                            width: 76,
+                            height: 76,
                           ),
-                          const SizedBox(height: 8),
+                          const SizedBox(height: 16),
                           const Text(
                             'chess.khalid',
                             style: TextStyle(
                               color: _ink,
-                              fontSize: 30,
-                              fontWeight: FontWeight.w700,
+                              fontSize: 22,
+                              letterSpacing: -0.4,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 24),
-                          _HomeHero(onTap: () => _openGame()),
+                          const SizedBox(height: 32),
+                          _LocalChessCard(onTap: () => _openGame()),
                           const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _HomeTile(
-                                  image: 'two',
-                                  title: tr('twoPhones'),
-                                  subtitle: tr('twoPhonesSub'),
-                                  onTap:
-                                      () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => const LobbyPage(),
-                                        ),
-                                      ),
+                          _TwoPhonesCard(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const LobbyPage(),
                                 ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: _HomeTile(
-                                  image: 'ai',
-                                  title: tr('playVsAi'),
-                                  subtitle: tr('aiSub'),
-                                  onTap:
-                                      () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => const AiSetupPage(),
-                                        ),
-                                      ),
-                                ),
-                              ),
-                            ],
+                              );
+                            },
                           ),
                           const SizedBox(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _HomeTile(
-                                  image: 'puzzle',
-                                  title: tr('puzzles'),
-                                  subtitle: tr('puzzlesSub'),
-                                  onTap:
-                                      () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder:
-                                              (_) =>
-                                                  const PuzzleDifficultyPage(),
-                                        ),
-                                      ),
+                          _ListCard(
+                            leading: const Icon(
+                              Icons.public,
+                              color: _accent,
+                              size: 24,
+                            ),
+                            title: tr('onlineMulti'),
+                            subtitle: tr('onlineMultiSub'),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const OnlineLobbyPage(),
                                 ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: _HomeTile(
-                                  image: 'history',
-                                  title: tr('history'),
-                                  subtitle: tr('historySub'),
-                                  onTap:
-                                      () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          builder: (_) => const HistoryPage(),
-                                        ),
-                                      ),
-                                ),
-                              ),
-                            ],
+                              );
+                            },
                           ),
                           const SizedBox(height: 16),
-                          _HomeOnline(
-                            onTap:
-                                () => Navigator.of(context).push(
+                          _AiCard(
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const AiSetupPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          _ListCard(
+                            leading: const Icon(
+                              Icons.extension_outlined,
+                              color: _accent,
+                              size: 24,
+                            ),
+                            title: tr('puzzles'),
+                            subtitle: tr('puzzlesSub'),
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const PuzzleDifficultyPage(),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          if (saveEnabledNotifier.value)
+                            _ListCard(
+                              leading: const Icon(
+                                Icons.history,
+                                color: _accent,
+                                size: 24,
+                              ),
+                              title: tr('history'),
+                              subtitle: tr('historySub'),
+                              onTap: () {
+                                Navigator.of(context).push(
                                   MaterialPageRoute<void>(
-                                    builder: (_) => const OnlineLobbyPage(),
+                                    builder: (_) => const HistoryPage(),
                                   ),
-                                ),
-                          ),
+                                );
+                              },
+                            ),
                           if (_saved != null && saveEnabledNotifier.value) ...[
                             const SizedBox(height: 16),
                             _SavedGameCard(
@@ -390,286 +388,6 @@ class _HomePageState extends State<HomePage> {
 }
 
 /// The green "Local Chess" card with a subtle press animation.
-
-Widget _homeIcon(String kind) {
-  return switch (kind) {
-    'two' => const Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.smartphone, color: Color(0xFF2196F3), size: 44),
-        Text('VS', style: TextStyle(color: _ink, fontWeight: FontWeight.w700)),
-        Icon(Icons.smartphone, color: Color(0xFF00E676), size: 44),
-      ],
-    ),
-    'ai' => const Icon(Icons.memory, color: Color(0xFFB388FF), size: 54),
-    'puzzle' => const Icon(Icons.extension, color: Color(0xFFFFB300), size: 54),
-    _ => const Icon(Icons.history, color: Color(0xFF00E5C7), size: 54),
-  };
-}
-
-class _HomeHero extends StatelessWidget {
-  const _HomeHero({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 210,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF063D1E), Color(0xFF0B7A38), Color(0xFF19C25B)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFF2EE06F), width: 1.5),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          children: [
-            PositionedDirectional(
-              end: 0,
-              top: 0,
-              bottom: 0,
-              width: 150,
-              child: Stack(
-                children: [
-                  PositionedDirectional(
-                    end: 34,
-                    bottom: 12,
-                    child: Image(
-                      image: currentPieceAssets[PieceKind.whiteKing]!,
-                      width: 92,
-                      height: 92,
-                    ),
-                  ),
-                  PositionedDirectional(
-                    end: 4,
-                    bottom: 22,
-                    child: Image(
-                      image: currentPieceAssets[PieceKind.blackKing]!,
-                      width: 92,
-                      height: 92,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    tr('localChess'),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 30,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    tr('localChessSub'),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
-                      fontSize: 15,
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF0A5C2A),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.play_arrow, color: Colors.white),
-                        const SizedBox(width: 6),
-                        Text(
-                          tr('playNow'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeTile extends StatelessWidget {
-  const _HomeTile({
-    required this.image,
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-  final String image;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 184,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: const Color(0xFF15181D),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
-        ),
-        child: Stack(
-          children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(child: _homeIcon(image)),
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: _ink,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  subtitle,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _ink.withValues(alpha: 0.6),
-                    fontSize: 13,
-                  ),
-                ),
-              ],
-            ),
-            PositionedDirectional(
-              end: 0,
-              bottom: 0,
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.chevron_right, color: _ink, size: 20),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _HomeOnline extends StatelessWidget {
-  const _HomeOnline({required this.onTap});
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        height: 104,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF2B1055), Color(0xFF123A8F)],
-          ),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: const Color(0xFF3D5AFE)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            const SizedBox(width: 14),
-            const Icon(Icons.public, color: Color(0xFF4FC3F7), size: 64),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        tr('onlineTitle'),
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF00B36B),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          tr('newBadge'),
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    tr('onlineSub2'),
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.75),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Container(
-              width: 38,
-              height: 38,
-              margin: const EdgeInsetsDirectional.only(end: 14),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.chevron_right, color: Colors.white),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _LocalChessCard extends StatefulWidget {
   const _LocalChessCard({required this.onTap});
 
@@ -2145,7 +1863,7 @@ class _AppearancePageState extends State<AppearancePage> {
                 '${tr('boardTheme')} · ${boards.length}',
                 style: const TextStyle(
                   color: _ink,
-                  fontSize: 16,
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2181,7 +1899,7 @@ class _AppearancePageState extends State<AppearancePage> {
                 '${tr('pieceSet')} · ${sharechessPieceSets.length}',
                 style: const TextStyle(
                   color: _ink,
-                  fontSize: 16,
+                  fontSize: 17,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -2596,6 +2314,22 @@ class _HistoryPageState extends State<HistoryPage> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TwoPhonesCard extends StatelessWidget {
+  const _TwoPhonesCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ListCard(
+      leading: const Icon(Icons.smartphone, color: _accent, size: 24),
+      title: tr('twoPhones'),
+      subtitle: tr('twoPhonesSub'),
+      onTap: onTap,
     );
   }
 }
@@ -4563,6 +4297,22 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 }
 
 /// The Play vs AI card on the home page.
+class _AiCard extends StatelessWidget {
+  const _AiCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return _ListCard(
+      leading: const Icon(Icons.smart_toy_outlined, color: _accent, size: 24),
+      title: tr('playVsAi'),
+      subtitle: tr('playVsAiSub'),
+      onTap: onTap,
+    );
+  }
+}
+
 /// Play vs AI setup: pick your colour and the engine's strength.
 class AiSetupPage extends StatefulWidget {
   const AiSetupPage({super.key});
