@@ -46,10 +46,10 @@ final ValueNotifier<bool> multiPremoveNotifier = ValueNotifier(false);
 final ValueNotifier<bool> saveEnabledNotifier = ValueNotifier(false);
 
 Map<String, ChessboardColorScheme> get allBoardThemes => {
+  ...sharechessBoards,
   'brown': ChessboardColorScheme.brown,
   'green': ChessboardColorScheme.green,
   'blue': ChessboardColorScheme.blue,
-  ...sharechessBoards,
 };
 
 /// Per-game theme override (two-phone showcase winner).

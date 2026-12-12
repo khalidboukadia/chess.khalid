@@ -1777,25 +1777,16 @@ class _AppearancePageState extends State<AppearancePage> {
                       setState(() => boardThemeNotifier.value = entry.key);
                       _save();
                     },
-                    child:
-                        entry.value.background is ImageChessboardBackground
-                            ? Image(
-                              image:
-                                  (entry.value.background
-                                          as ImageChessboardBackground)
-                                      .image,
-                              fit: BoxFit.cover,
-                            )
-                            : GridView.count(
-                              crossAxisCount: 2,
-                              physics: const NeverScrollableScrollPhysics(),
-                              children: [
-                                ColoredBox(color: entry.value.lightSquare),
-                                ColoredBox(color: entry.value.darkSquare),
-                                ColoredBox(color: entry.value.darkSquare),
-                                ColoredBox(color: entry.value.lightSquare),
-                              ],
-                            ),
+                    child: GridView.count(
+                      crossAxisCount: 2,
+                      physics: const NeverScrollableScrollPhysics(),
+                      children: [
+                        ColoredBox(color: entry.value.lightSquare),
+                        ColoredBox(color: entry.value.darkSquare),
+                        ColoredBox(color: entry.value.darkSquare),
+                        ColoredBox(color: entry.value.lightSquare),
+                      ],
+                    ),
                   ),
               ],
             ),
@@ -1823,7 +1814,7 @@ class _AppearancePageState extends State<AppearancePage> {
                     },
                     child: Padding(
                       padding: const EdgeInsets.all(8),
-                      child: Image(image: entry.value[PieceKind.whiteKnight]!),
+                      child: Image(image: entry.value[PieceKind.blackKnight]!),
                     ),
                   ),
               ],
@@ -3104,6 +3095,33 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   final IllegalMoveDetector _illegal = IllegalMoveDetector();
   int _liveToken = 0;
 
+  /// Replays only the friend's last move: step back one second,
+  /// then play that move again so captures are clear.
+  bool _replaying = false;
+  void _replayPeerMove() {
+    final moves = _game.movesUci;
+    if (_replaying || moves.isEmpty || _game.turn != _mySide) {
+      return;
+    }
+    _replaying = true;
+    final before = LocalGame.fromMoves(moves.sublist(0, moves.length - 1));
+    _controller.updatePosition(
+      GameData(
+        fen: before.position.fen,
+        playerSide: PlayerSide.none,
+        validMoves: const {},
+        sideToMove: before.turn,
+      ),
+    );
+    Timer(const Duration(milliseconds: 1000), () {
+      if (!mounted) {
+        return;
+      }
+      _controller.updatePosition(_buildGameData());
+      _replaying = false;
+    });
+  }
+
   /// Game-result king markers: when the game ends they play on the
   /// board first, and the result card follows once they have shrunk
   /// to their corner badges.
@@ -3742,9 +3760,12 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           ),
           const Spacer(),
           _HeaderChip(
-            icon: Icons.circle,
-            iconColor: _accent,
-            label: tr('connected'),
+            icon: Icons.replay,
+            label: tr('replayMove'),
+            onTap:
+                _game.movesUci.isNotEmpty && _game.turn == _mySide
+                    ? _replayPeerMove
+                    : null,
           ),
           const SizedBox(width: 8),
           _HeaderChip(

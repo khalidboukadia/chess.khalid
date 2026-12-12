@@ -520,6 +520,15 @@ void main() {
       find.byType(MaterialApp),
       matchesGoldenFile('screenshots/31-appearance.png'),
     );
+    await tester.runAsync(() async {
+      await tester.drag(find.byType(ListView), const Offset(0, -2600));
+      await Future<void>.delayed(const Duration(milliseconds: 1500));
+    });
+    await tester.pump();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/32-appearance-pieces.png'),
+    );
   });
 
   catalogue('king result markers', (tester) async {
