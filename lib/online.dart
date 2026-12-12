@@ -7,7 +7,8 @@ import 'dart:math';
 /// No SDK, no accounts: a private room code is the only key.
 /// The database URL is filled in once the owner creates the
 /// Firebase project (see the setup steps given to him).
-const String firebaseDbUrl = '';
+const String firebaseDbUrl =
+    'https://chess-khalid-default-rtdb.europe-west1.firebasedatabase.app';
 
 bool get onlineConfigured => firebaseDbUrl.isNotEmpty;
 
