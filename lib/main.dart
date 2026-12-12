@@ -1674,7 +1674,7 @@ class AppearancePage extends StatefulWidget {
 }
 
 class _AppearancePageState extends State<AppearancePage> {
-  bool _showPieces = false;
+  int _tab = 0; // 0 boards, 1 pieces, 2 sets
 
   Future<void> _save() => GameStorage.saveAppearance(
     '${boardThemeNotifier.value}|${pieceSetNotifier.value}',
@@ -1761,27 +1761,26 @@ class _AppearancePageState extends State<AppearancePage> {
               ),
               child: Row(
                 children: [
-                  for (final pieces in [false, true])
+                  for (final tab in [0, 1, 2])
                     Expanded(
                       child: GestureDetector(
-                        onTap: () => setState(() => _showPieces = pieces),
+                        onTap: () => setState(() => _tab = tab),
                         child: Container(
                           padding: const EdgeInsets.symmetric(vertical: 10),
                           decoration: BoxDecoration(
-                            color:
-                                _showPieces == pieces
-                                    ? _accent
-                                    : Colors.transparent,
+                            color: _tab == tab ? _accent : Colors.transparent,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           alignment: Alignment.center,
                           child: Text(
-                            pieces
+                            tab == 2
+                                ? tr('themeSets')
+                                : tab == 1
                                 ? '${tr('pieceSet')} · ${sharechessPieceSets.length}'
                                 : '${tr('boardTheme')} · ${boards.length}',
                             style: TextStyle(
                               color:
-                                  _showPieces == pieces
+                                  _tab == tab
                                       ? _onAccent
                                       : _ink.withValues(alpha: 0.7),
                               fontWeight: FontWeight.w700,
@@ -1794,7 +1793,7 @@ class _AppearancePageState extends State<AppearancePage> {
               ),
             ),
             const SizedBox(height: 16),
-            if (!_showPieces) ...[
+            if (_tab == 0) ...[
               Text(
                 '${tr('boardTheme')} · ${boards.length}',
                 style: const TextStyle(
@@ -1830,7 +1829,7 @@ class _AppearancePageState extends State<AppearancePage> {
                 ],
               ),
             ],
-            if (_showPieces) ...[
+            if (_tab == 1) ...[
               Text(
                 '${tr('pieceSet')} · ${sharechessPieceSets.length}',
                 style: const TextStyle(
@@ -1862,12 +1861,79 @@ class _AppearancePageState extends State<AppearancePage> {
                 ],
               ),
             ],
+            if (_tab == 2) ...[
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final pair in _themePairs)
+                    _tile(
+                      selected:
+                          boardThemeNotifier.value == pair.$1 &&
+                          pieceSetNotifier.value == pair.$2,
+                      label: pair.$3,
+                      onTap: () {
+                        setState(() {
+                          boardThemeNotifier.value = pair.$1;
+                          pieceSetNotifier.value = pair.$2;
+                        });
+                        _save();
+                      },
+                      child: Stack(
+                        children: [
+                          GridView.count(
+                            crossAxisCount: 2,
+                            physics: const NeverScrollableScrollPhysics(),
+                            children: [
+                              ColoredBox(color: boards[pair.$1]!.lightSquare),
+                              ColoredBox(color: boards[pair.$1]!.darkSquare),
+                              ColoredBox(color: boards[pair.$1]!.darkSquare),
+                              ColoredBox(color: boards[pair.$1]!.lightSquare),
+                            ],
+                          ),
+                          Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Image(
+                                image:
+                                    sharechessPieceSets[pair.$2]![PieceKind
+                                        .blackKnight]!,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),
     );
   }
 }
+
+/// Board + piece pairings that suit each other, inspired by the
+/// matching names/themes in sharechess (it has no presets itself).
+const List<(String, String, String)> _themePairs = [
+  ('halloween_green', 'anarchy_halloween', 'Halloween'),
+  ('halloween_purple', 'condal_halloween', 'Halloween night'),
+  ('wood1', 'alpha_wood', 'Wood'),
+  ('wood5', 'staunty_wood', 'Classic wood'),
+  ('wood9', 'tatiana_wood', 'Warm wood'),
+  ('grass1', 'adventurer_grass', 'Grass'),
+  ('rainbow', 'fly-or-dream_rainbow', 'Rainbow'),
+  ('leather1', 'caliente_wood', 'Leather'),
+  ('lines_paper', 'alpha_ink', 'Paper ink'),
+  ('clouds_rose', 'adventurer_berry', 'Rose clouds'),
+  ('clouds_cucumber', 'alpha_mint', 'Mint clouds'),
+  ('asphalt1', 'anarchy', 'Asphalt'),
+  ('smooth_forest', 'adventurer_grass', 'Forest'),
+  ('smooth_sunset', 'adventurer_brown', 'Sunset'),
+  ('contrast_a', 'alpha', 'Contrast'),
+  ('chessception_brown', 'checkers_wood', 'Chessception'),
+];
 
 class ReplayPage extends StatefulWidget {
   const ReplayPage({super.key, required this.movesUci});
