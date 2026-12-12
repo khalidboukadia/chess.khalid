@@ -399,7 +399,14 @@ class _PuzzlePageState extends State<PuzzlePage> {
     });
   }
 
-  void _next() {
+  Future<void> _next() async {
+    if (!_session.isSolved) {
+      return;
+    }
+    await _recordSolved();
+    if (!mounted) {
+      return;
+    }
     if (_index + 1 >= widget.pool.length) {
       Navigator.of(context).pop();
       return;
@@ -588,7 +595,10 @@ class _PuzzlePageState extends State<PuzzlePage> {
                 ),
                 const SizedBox(width: 6),
                 FilledButton.icon(
-                  onPressed: _next,
+                  // Next only after solving: skipping ahead made
+                  // the journey pawn fall back to the first unsolved
+                  // level, so progress looked lost on exit.
+                  onPressed: _session.isSolved ? _next : null,
                   icon: Icon(
                     langNotifier.value.isRtl
                         ? Icons.skip_previous
