@@ -2742,7 +2742,11 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
         switch (message) {
           case MovesMessage(:final movesUci):
             if (!_sameMoves(movesUci, _game.movesUci)) {
+              // Keep the queued premove: _clearLive would wipe it
+              // before _tryPremove can play it.
+              final queuedPremove = _controller.premove;
               _clearLive();
+              _controller.premove = queuedPremove;
               setState(() {
                 _game = LocalGame.fromMoves(movesUci);
                 _resultDismissed = false;
