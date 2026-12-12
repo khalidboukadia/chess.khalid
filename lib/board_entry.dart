@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 

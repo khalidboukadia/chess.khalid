@@ -2062,6 +2062,7 @@ class _LobbyPageState extends State<LobbyPage> {
   bool _searching = false;
   bool _isHost = false;
   bool _spectator = false;
+  int _clockMinutes = 0;
   bool _navigated = false;
   String? _hostAddress;
   final TextEditingController _addressController = TextEditingController();
@@ -2116,7 +2117,10 @@ class _LobbyPageState extends State<LobbyPage> {
             (_) =>
                 _spectator
                     ? const SpectatorPage()
-                    : OnlineGamePage(mySide: _isHost ? Side.white : Side.black),
+                    : OnlineGamePage(
+                      mySide: _isHost ? Side.white : Side.black,
+                      clockMinutes: _isHost ? _clockMinutes : 0,
+                    ),
       ),
     );
   }
@@ -2206,6 +2210,45 @@ class _LobbyPageState extends State<LobbyPage> {
               ),
               const SizedBox(height: 20),
               if (!_searching) ...[
+                Text(
+                  tr('clockQuestion'),
+                  style: const TextStyle(
+                    color: _ink,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final minutes in [0, 10]) ...[
+                      Expanded(
+                        child: ChoiceChip(
+                          label: Center(
+                            child: Text(
+                              minutes == 0
+                                  ? tr('noClock')
+                                  : '10 ${tr('minutes')}',
+                            ),
+                          ),
+                          selected: _clockMinutes == minutes,
+                          onSelected:
+                              (_) => setState(() => _clockMinutes = minutes),
+                          selectedColor: _accent,
+                          backgroundColor: _surface2,
+                          labelStyle: TextStyle(
+                            color: _clockMinutes == minutes ? _onAccent : _ink,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          showCheckmark: false,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                      ),
+                      if (minutes == 0) const SizedBox(width: 12),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 20),
                 FilledButton.icon(
                   onPressed: _host,
                   icon: const Icon(Icons.wifi_tethering, size: 20),
@@ -2632,8 +2675,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   void initState() {
     super.initState();
     _game = LocalGame.fromMoves(widget.debugMoves ?? const []);
-    if (_mySide == Side.white && widget.debugMoves == null) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _askClock());
+    if (widget.clockMinutes > 0) {
+      _setClock(widget.clockMinutes * 60 * 1000);
+      _bridge.sendRaw('clock:${widget.clockMinutes}');
     }
     _controller = ChessboardController(game: _buildGameData());
     _controller.addListener(_premoveSound);
@@ -2783,44 +2827,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     );
     if (illegal) {
       BoardSound.play('illegal');
-    }
-  }
-
-  /// White chooses before the first move: play with the
-  /// 10-minute clock or without.
-  Future<void> _askClock() async {
-    if (!mounted) {
-      return;
-    }
-    final withClock = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder:
-          (context) => AlertDialog(
-            backgroundColor: _surface1,
-            title: Text(
-              tr('clockQuestion'),
-              style: const TextStyle(color: _ink, fontWeight: FontWeight.w700),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(context).pop(false),
-                child: Text(tr('noClock'), style: const TextStyle(color: _ink)),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.of(context).pop(true),
-                style: FilledButton.styleFrom(
-                  backgroundColor: _accent,
-                  foregroundColor: _onAccent,
-                ),
-                child: Text('10 ${tr('minutes')}'),
-              ),
-            ],
-          ),
-    );
-    if (withClock == true && mounted) {
-      setState(() => _setClock(10 * 60 * 1000));
-      _bridge.sendRaw('clock:10');
     }
   }
 
@@ -3058,12 +3064,11 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       _game = LocalGame();
       _resignedBy = null;
       _flaggedBy = null;
-      _clockMs = 0;
       _resultDismissed = false;
       _syncBoard();
     });
-    if (_mySide == Side.white) {
-      _askClock();
+    if (_clockMs > 0) {
+      _setClock(_clockMs);
     }
   }
 
