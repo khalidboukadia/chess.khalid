@@ -20,6 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Decode release keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.jks
+            echo "Release keystore decoded"
+          else
+            echo "No KEYSTORE_BASE64 secret; debug signing"
+          fi
+
       - name: Build Stockfish 13 for Android (arm64 + armv7)
         run: |
           set -e

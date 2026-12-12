@@ -38,11 +38,29 @@ android {
         }
     }
 
+    // Stable release signing: the same key every build, so a new
+    // APK installs over the old one. CI decodes the keystore from
+    // the KEYSTORE_BASE64 secret into android/app/release.jks.
+    signingConfigs {
+        create("release") {
+            val keystore = file("release.jks")
+            if (keystore.exists()) {
+                storeFile = keystore
+                storePassword = System.getenv("KEYSTORE_PASSWORD") ?: "chesskhalid2026"
+                keyAlias = "chesskhalid"
+                keyPassword = System.getenv("KEYSTORE_PASSWORD") ?: "chesskhalid2026"
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig =
+                if (file("release.jks").exists()) {
+                    signingConfigs.getByName("release")
+                } else {
+                    signingConfigs.getByName("debug")
+                }
         }
     }
 }
