@@ -44,6 +44,7 @@ final ValueNotifier<String> boardThemeNotifier = ValueNotifier('brown');
 final ValueNotifier<String> pieceSetNotifier = ValueNotifier('cburnett');
 final ValueNotifier<bool> multiPremoveNotifier = ValueNotifier(false);
 final ValueNotifier<bool> saveEnabledNotifier = ValueNotifier(false);
+final ValueNotifier<bool> moveHintsNotifier = ValueNotifier(true);
 
 Map<String, ChessboardColorScheme> get allBoardThemes => {
   ...sharechessBoards,
@@ -67,12 +68,21 @@ PieceAssets get currentPieceAssets =>
             PieceSet.cburnett.assets;
 
 ChessboardColorScheme qualityTintScheme(Color? color) {
+  final scheme = currentBoardScheme;
+  // Move dots must contrast with the board: dark dot on light
+  // boards, bright dot on dark boards; switch can hide them.
+  final dark = scheme.darkSquare.computeLuminance() < 0.25;
+  final dots =
+      moveHintsNotifier.value
+          ? (dark ? const Color(0xB3FFFFFF) : const Color(0x8014551E))
+          : const Color(0x00000000);
   if (color == null) {
-    return currentBoardScheme.copyWith(validPremoves: premoveColor);
+    return scheme.copyWith(validPremoves: premoveColor, validMoves: dots);
   }
-  return currentBoardScheme.copyWith(
+  return scheme.copyWith(
     lastMove: const HighlightDetails(solidColor: Color(0x00000000)),
     validPremoves: premoveColor,
+    validMoves: dots,
   );
 }
 

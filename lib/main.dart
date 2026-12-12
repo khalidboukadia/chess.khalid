@@ -16,6 +16,7 @@ import 'stockfish.dart';
 import 'analysis.dart';
 import 'appearance_data.dart';
 import 'board_effects.dart';
+import 'board_entry.dart';
 import 'l10n.dart';
 import 'storage.dart';
 
@@ -70,9 +71,12 @@ Future<void> main() async {
   final settings = await GameStorage.loadSettings();
   if (settings != null) {
     final parts = settings.split('|');
-    if (parts.length == 2) {
+    if (parts.length >= 2) {
       multiPremoveNotifier.value = parts[0] == '1';
       saveEnabledNotifier.value = parts[1] == '1';
+      if (parts.length >= 3) {
+        moveHintsNotifier.value = parts[2] == '1';
+      }
     }
   }
   final appearance = await GameStorage.loadAppearance();
@@ -326,22 +330,23 @@ class _HomePageState extends State<HomePage> {
                             },
                           ),
                           const SizedBox(height: 16),
-                          _ListCard(
-                            leading: const Icon(
-                              Icons.history,
-                              color: _accent,
-                              size: 24,
+                          if (saveEnabledNotifier.value)
+                            _ListCard(
+                              leading: const Icon(
+                                Icons.history,
+                                color: _accent,
+                                size: 24,
+                              ),
+                              title: tr('history'),
+                              subtitle: tr('historySub'),
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const HistoryPage(),
+                                  ),
+                                );
+                              },
                             ),
-                            title: tr('history'),
-                            subtitle: tr('historySub'),
-                            onTap: () {
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => const HistoryPage(),
-                                ),
-                              );
-                            },
-                          ),
                           if (_saved != null && saveEnabledNotifier.value) ...[
                             const SizedBox(height: 16),
                             _SavedGameCard(
@@ -688,6 +693,7 @@ class _GamePageState extends State<GamePage> {
   bool _resultReady = false;
   bool _resultArmed = false;
   int _resultSerial = 0;
+  bool _entryDone = false;
   Timer? _resultTimer;
 
   void _armResultEffect() {
@@ -842,7 +848,7 @@ class _GamePageState extends State<GamePage> {
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
       pieceOrientationBehavior: PieceOrientationBehavior.opponentUpsideDown,
-      blindfoldMode: false,
+      blindfoldMode: !_entryDone,
       enablePremoves: false,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -912,6 +918,16 @@ class _GamePageState extends State<GamePage> {
                               boardSize: boardSize,
                               orientation: orientation,
                               serial: _resultSerial,
+                            ),
+                          if (!_entryDone)
+                            Positioned.fill(
+                              child: PieceEntryOverlay(
+                                boardSize: boardSize,
+                                orientation: orientation,
+                                fen: _game.position.fen,
+                                rotateTopPieces: true,
+                                onDone: () => setState(() => _entryDone = true),
+                              ),
                             ),
                         ],
                       ),
@@ -1507,7 +1523,7 @@ class SettingsPage extends StatefulWidget {
 
 class _SettingsPageState extends State<SettingsPage> {
   Future<void> _save() => GameStorage.saveSettings(
-    '${multiPremoveNotifier.value ? 1 : 0}|${saveEnabledNotifier.value ? 1 : 0}',
+    '${multiPremoveNotifier.value ? 1 : 0}|${saveEnabledNotifier.value ? 1 : 0}|${moveHintsNotifier.value ? 1 : 0}',
   );
 
   Widget _switchRow({
@@ -1644,6 +1660,16 @@ class _SettingsPageState extends State<SettingsPage> {
                 _save();
               },
             ),
+            const SizedBox(height: 12),
+            _switchRow(
+              title: tr('moveHints'),
+              subtitle: tr('moveHintsSub'),
+              value: moveHintsNotifier.value,
+              onChanged: (v) {
+                setState(() => moveHintsNotifier.value = v);
+                _save();
+              },
+            ),
             const SizedBox(height: 32),
             Text(
               '${tr('developer')}: Khalid Boukadia',
@@ -1774,7 +1800,7 @@ class _AppearancePageState extends State<AppearancePage> {
                           alignment: Alignment.center,
                           child: Text(
                             tab == 2
-                                ? tr('themeSets')
+                                ? '${tr('themeSets')} · ${_themePairs.length}'
                                 : tab == 1
                                 ? '${tr('pieceSet')} · ${sharechessPieceSets.length}'
                                 : '${tr('boardTheme')} · ${boards.length}',
@@ -2043,6 +2069,7 @@ class _ReplayPageState extends State<ReplayPage> {
                   orientation: Side.white,
                   settings: ChessboardSettings(
                     pieceAssets: currentPieceAssets,
+                    colorScheme: qualityTintScheme(null),
                     enablePremoves: false,
                     drawShape: DrawShapeOptions(enable: false),
                     animationDuration: Duration(milliseconds: 200),
@@ -3237,6 +3264,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   bool _resultReady = false;
   bool _resultArmed = false;
   int _resultSerial = 0;
+  bool _entryDone = false;
   Timer? _resultTimer;
 
   void _armResultEffect() {
@@ -3701,7 +3729,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             ? (_boardHighlights().isEmpty ? null : opponentMoveColor)
             : classColor(_liveVerdict!.cls),
       ),
-      blindfoldMode: false,
+      blindfoldMode: !_entryDone,
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -3764,6 +3792,17 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                                 boardSize: boardSize,
                                 orientation: _mySide,
                                 serial: _resultSerial,
+                              ),
+                            if (!_entryDone)
+                              Positioned.fill(
+                                child: PieceEntryOverlay(
+                                  boardSize: boardSize,
+                                  orientation: _mySide,
+                                  fen: _game.position.fen,
+                                  rotateTopPieces: false,
+                                  onDone:
+                                      () => setState(() => _entryDone = true),
+                                ),
                               ),
                           ],
                         ),
@@ -4261,9 +4300,7 @@ class _AiGamePageState extends State<AiGamePage> {
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
     StockfishEngine.ensureStarted();
-    if (_game.turn == _engineSide) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _engineTurn());
-    }
+    // Engine first move waits for the entry animation onDone.
   }
 
   @override
@@ -4314,6 +4351,7 @@ class _AiGamePageState extends State<AiGamePage> {
   bool _resultReady = false;
   bool _resultArmed = false;
   int _resultSerial = 0;
+  bool _entryDone = false;
   Timer? _resultTimer;
 
   void _armResultEffect() {
@@ -4626,7 +4664,7 @@ class _AiGamePageState extends State<AiGamePage> {
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
-      blindfoldMode: false,
+      blindfoldMode: !_entryDone,
       // Premoves the chess.com way, while the engine thinks.
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
@@ -4690,6 +4728,22 @@ class _AiGamePageState extends State<AiGamePage> {
                               boardSize: boardSize,
                               orientation: _human,
                               serial: _resultSerial,
+                            ),
+                          if (!_entryDone)
+                            Positioned.fill(
+                              child: PieceEntryOverlay(
+                                boardSize: boardSize,
+                                orientation: _human,
+                                fen: _game.position.fen,
+                                rotateTopPieces: false,
+                                onDone: () {
+                                  setState(() => _entryDone = true);
+                                  if (_game.turn == _engineSide &&
+                                      !_game.isGameOver) {
+                                    _engineTurn();
+                                  }
+                                },
+                              ),
                             ),
                         ],
                       ),

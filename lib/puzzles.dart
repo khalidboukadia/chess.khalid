@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'board_effects.dart';
+import 'board_entry.dart';
 import 'l10n.dart';
 import 'sound.dart';
 import 'storage.dart';
@@ -211,6 +212,8 @@ class _PuzzlePageState extends State<PuzzlePage> {
   bool _feedbackGood = true;
   bool _showHint = false;
   bool _recorded = false;
+  bool _entryDone = false;
+  int _entrySerial = 0;
 
   /// A legal-but-wrong solver move, shown on the board briefly
   /// before the piece returns (the owner's spec, 2026-12-10).
@@ -392,6 +395,8 @@ class _PuzzlePageState extends State<PuzzlePage> {
       _feedback = '';
       _showHint = false;
       _recorded = false;
+      _entryDone = false;
+      _entrySerial++;
       _sync();
     });
   }
@@ -415,6 +420,8 @@ class _PuzzlePageState extends State<PuzzlePage> {
       _feedback = '';
       _showHint = false;
       _recorded = false;
+      _entryDone = false;
+      _entrySerial++;
       _sync();
     });
   }
@@ -502,12 +509,13 @@ class _PuzzlePageState extends State<PuzzlePage> {
                           orientation: solver,
                           settings: ChessboardSettings(
                             pieceAssets: currentPieceAssets,
+                            colorScheme: qualityTintScheme(null),
                             enablePremoves: false,
                             drawShape: const DrawShapeOptions(enable: false),
                             animationDuration: const Duration(
                               milliseconds: 200,
                             ),
-                            blindfoldMode: false,
+                            blindfoldMode: !_entryDone,
                           ),
                           onMove: _onMove,
                           onTouchedSquare: _onTouchedSquare,
@@ -531,6 +539,22 @@ class _PuzzlePageState extends State<PuzzlePage> {
                                   }
                                   : const {},
                         ),
+                        if (!_entryDone)
+                          Positioned.fill(
+                            child: PieceEntryOverlay(
+                              key: ValueKey(_entrySerial),
+                              boardSize: constraints.maxWidth,
+                              orientation: solver,
+                              fen: _session.position.fen,
+                              rotateTopPieces: false,
+                              nearestSide: true,
+                              onDone: () {
+                                if (mounted) {
+                                  setState(() => _entryDone = true);
+                                }
+                              },
+                            ),
+                          ),
                       ],
                     ),
                   );
