@@ -1532,6 +1532,154 @@ class _SettingsButton extends StatelessWidget {
 }
 
 /// Finished games, newest first; tap one to analyse it.
+
+/// Replaying a saved game: board and step arrows only, no
+/// engine analysis running.
+class ReplayPage extends StatefulWidget {
+  const ReplayPage({super.key, required this.movesUci});
+
+  final List<String> movesUci;
+
+  @override
+  State<ReplayPage> createState() => _ReplayPageState();
+}
+
+class _ReplayPageState extends State<ReplayPage> {
+  int _index = 0;
+  late final ChessboardController _controller;
+
+  LocalGame get _game =>
+      LocalGame.fromMoves(widget.movesUci.sublist(0, _index));
+
+  GameData _data() {
+    final game = _game;
+    return GameData(
+      fen: game.position.fen,
+      lastMove: displayLastMove(game.lastMove, game.sans.lastOrNull),
+      playerSide: PlayerSide.none,
+      validMoves: const {},
+      sideToMove: game.turn,
+      kingSquareInCheck:
+          game.isCheck ? game.position.board.kingOf(game.turn) : null,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _index = widget.movesUci.length;
+    _controller = ChessboardController(game: _data());
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int index) {
+    final clamped = index.clamp(0, widget.movesUci.length);
+    if (clamped == _index) {
+      return;
+    }
+    setState(() {
+      _index = clamped;
+      _controller.updatePosition(_data());
+    });
+    BoardSound.play('move');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final game = _game;
+    return Scaffold(
+      backgroundColor: _background,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 4),
+              child: Row(
+                children: [
+                  _HeaderChip(
+                    icon: Icons.arrow_back,
+                    label: tr('menu'),
+                    onTap: () => Navigator.of(context).pop(),
+                  ),
+                  const Spacer(),
+                  _HeaderChip(
+                    icon: Icons.history,
+                    label: '$_index/${widget.movesUci.length}',
+                  ),
+                ],
+              ),
+            ),
+            const Spacer(),
+            LayoutBuilder(
+              builder: (context, constraints) {
+                return Chessboard(
+                  controller: _controller,
+                  size: constraints.maxWidth,
+                  orientation: Side.white,
+                  settings: const ChessboardSettings(
+                    enablePremoves: false,
+                    drawShape: DrawShapeOptions(enable: false),
+                    animationDuration: Duration(milliseconds: 200),
+                  ),
+                );
+              },
+            ),
+            const SizedBox(height: 10),
+            Text(
+              game.sans.isEmpty ? '' : game.sans.last,
+              style: const TextStyle(
+                color: _ink,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  onPressed: () => _goTo(0),
+                  icon: const Icon(Icons.first_page, color: _ink, size: 30),
+                ),
+                IconButton(
+                  onPressed: () => _goTo(_index - 1),
+                  icon: Icon(
+                    langNotifier.value.isRtl
+                        ? Icons.chevron_right
+                        : Icons.chevron_left,
+                    color: _ink,
+                    size: 34,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _goTo(_index + 1),
+                  icon: Icon(
+                    langNotifier.value.isRtl
+                        ? Icons.chevron_left
+                        : Icons.chevron_right,
+                    color: _ink,
+                    size: 34,
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => _goTo(widget.movesUci.length),
+                  icon: const Icon(Icons.last_page, color: _ink, size: 30),
+                ),
+              ],
+            ),
+            const Spacer(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class HistoryPage extends StatefulWidget {
   const HistoryPage({super.key});
 
@@ -1664,8 +1812,7 @@ class _HistoryPageState extends State<HistoryPage> {
                             Navigator.of(context).push(
                               MaterialPageRoute<void>(
                                 builder:
-                                    (_) =>
-                                        AnalysisPage(movesUci: game.movesUci),
+                                    (_) => ReplayPage(movesUci: game.movesUci),
                               ),
                             );
                           },
