@@ -1705,14 +1705,15 @@ class _AppearancePageState extends State<AppearancePage> {
           const SizedBox(height: 6),
           SizedBox(
             width: 80,
+            height: 28,
             child: Text(
-              label,
+              label.replaceAll('_', ' '),
               textAlign: TextAlign.center,
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: selected ? _accent : _ink.withValues(alpha: 0.7),
-                fontSize: 12,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
               ),
             ),
