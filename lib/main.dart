@@ -1777,16 +1777,25 @@ class _AppearancePageState extends State<AppearancePage> {
                       setState(() => boardThemeNotifier.value = entry.key);
                       _save();
                     },
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        ColoredBox(color: entry.value.lightSquare),
-                        ColoredBox(color: entry.value.darkSquare),
-                        ColoredBox(color: entry.value.darkSquare),
-                        ColoredBox(color: entry.value.lightSquare),
-                      ],
-                    ),
+                    child:
+                        entry.value.background is ImageChessboardBackground
+                            ? Image(
+                              image:
+                                  (entry.value.background
+                                          as ImageChessboardBackground)
+                                      .image,
+                              fit: BoxFit.cover,
+                            )
+                            : GridView.count(
+                              crossAxisCount: 2,
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                ColoredBox(color: entry.value.lightSquare),
+                                ColoredBox(color: entry.value.darkSquare),
+                                ColoredBox(color: entry.value.darkSquare),
+                                ColoredBox(color: entry.value.lightSquare),
+                              ],
+                            ),
                   ),
               ],
             ),
