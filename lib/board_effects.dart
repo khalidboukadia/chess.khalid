@@ -50,13 +50,18 @@ Map<String, ChessboardColorScheme> get allBoardThemes => {
   ...sharechessBoards,
 };
 
+/// Per-game theme override (two-phone showcase winner).
+String? gameBoardOverride;
+String? gamePiecesOverride;
+
 ChessboardColorScheme get currentBoardScheme =>
-    allBoardThemes[boardThemeNotifier.value] ?? ChessboardColorScheme.brown;
+    allBoardThemes[gameBoardOverride ?? boardThemeNotifier.value] ??
+    ChessboardColorScheme.brown;
 
 PieceAssets get currentPieceAssets =>
-    pieceSetNotifier.value == 'cburnett'
+    (gamePiecesOverride ?? pieceSetNotifier.value) == 'cburnett'
         ? PieceSet.cburnett.assets
-        : sharechessPieceSets[pieceSetNotifier.value] ??
+        : sharechessPieceSets[gamePiecesOverride ?? pieceSetNotifier.value] ??
             PieceSet.cburnett.assets;
 
 ChessboardColorScheme qualityTintScheme(Color? color) {

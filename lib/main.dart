@@ -1104,7 +1104,7 @@ class ResultOverlay extends StatefulWidget {
 }
 
 class _ResultOverlayState extends State<ResultOverlay>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _controller;
   late final Animation<double> _animation;
 
@@ -2614,6 +2614,184 @@ class _SpectatorPageState extends State<SpectatorPage> {
   }
 }
 
+/// Chess.com theme showcase: opponent's board/pieces on top half,
+/// mine on bottom half, VS in the middle, no player cards.
+class ThemeShowcase extends StatefulWidget {
+  const ThemeShowcase({
+    super.key,
+    required this.myBoard,
+    required this.myPieces,
+    required this.peerBoard,
+    required this.peerPieces,
+    required this.mySide,
+    this.mineWins = true,
+  });
+
+  final String myBoard;
+  final String myPieces;
+  final String peerBoard;
+  final String peerPieces;
+  final Side mySide;
+  final bool mineWins;
+
+  @override
+  State<ThemeShowcase> createState() => _ThemeShowcaseState();
+}
+
+class _ThemeShowcaseState extends State<ThemeShowcase>
+    with TickerProviderStateMixin {
+  late final AnimationController _sweep = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  );
+  late final AnimationController _enter = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 650),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _enter.forward();
+    Future<void>.delayed(const Duration(milliseconds: 2200), () {
+      if (mounted) {
+        _sweep.forward();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _sweep.dispose();
+    _enter.dispose();
+    super.dispose();
+  }
+
+  String get myBoard => widget.myBoard;
+  String get myPieces => widget.myPieces;
+  String get peerBoard => widget.peerBoard;
+  String get peerPieces => widget.peerPieces;
+  Side get mySide => widget.mySide;
+
+  /// Full board squares only: the entering pieces are the pieces,
+  /// no static copies underneath.
+  Widget _boardSquares(String board) {
+    final scheme = allBoardThemes[board] ?? ChessboardColorScheme.brown;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sq = constraints.maxWidth / 8;
+        return SizedBox(
+          height: sq * 8,
+          child: Stack(
+            children: [
+              for (var r = 0; r < 8; r++)
+                for (var c = 0; c < 8; c++)
+                  Positioned(
+                    left: c * sq,
+                    top: r * sq,
+                    width: sq,
+                    height: sq,
+                    child: ColoredBox(
+                      color:
+                          (r + c).isEven
+                              ? scheme.lightSquare
+                              : scheme.darkSquare,
+                    ),
+                  ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      color: _background,
+      alignment: Alignment.center,
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_sweep, _enter]),
+        builder: (context, _) {
+          final t = Curves.easeInOut.transform(_sweep.value);
+          final enter = Curves.easeOutCubic.transform(_enter.value);
+          // Winner sweeps over the whole board: mine rises from the
+          // bottom, the opponent's descends from the top.
+          final winnerFactor = 0.5 + 0.5 * t;
+          return Stack(
+            alignment: Alignment.center,
+            children: [
+              Transform.translate(
+                offset: Offset(
+                  0,
+                  (widget.mineWins ? -1 : 1) *
+                      (1 - enter) *
+                      MediaQuery.of(context).size.width /
+                      2,
+                ),
+                child: _boardSquares(widget.mineWins ? peerBoard : myBoard),
+              ),
+              Positioned.fill(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final h = constraints.maxHeight * winnerFactor;
+                    return Stack(
+                      children: [
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: widget.mineWins ? null : 0,
+                          bottom: widget.mineWins ? 0 : null,
+                          height: h,
+                          child: ClipRect(
+                            child: OverflowBox(
+                              alignment:
+                                  widget.mineWins
+                                      ? Alignment.bottomCenter
+                                      : Alignment.topCenter,
+                              minHeight: constraints.maxHeight,
+                              maxHeight: constraints.maxHeight,
+                              child: _boardSquares(
+                                widget.mineWins ? myBoard : peerBoard,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+              if (t < 0.5)
+                Transform.scale(
+                  scale: 0.6 + 0.4 * Curves.easeOutBack.transform(enter),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 18,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _surface2,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Text(
+                      'VS',
+                      style: TextStyle(
+                        color: _ink,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
 class OnlineGamePage extends StatefulWidget {
   const OnlineGamePage({
     super.key,
@@ -2649,6 +2827,9 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   Timer? _clockTimer;
   bool _peerLeft = false;
   bool _resultDismissed = false;
+  String? _peerBoard;
+  String? _peerPieces;
+  bool _showcase = false;
 
   late Side _mySide = widget.mySide;
   Side get _peerSide => _mySide.opposite;
@@ -2679,6 +2860,11 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
       _setClock(widget.clockMinutes * 60 * 1000);
       _bridge.sendRaw('clock:${widget.clockMinutes}');
     }
+    if (widget.debugMoves == null) {
+      _bridge.sendRaw(
+        'theme:${boardThemeNotifier.value}|${pieceSetNotifier.value}',
+      );
+    }
     _controller = ChessboardController(game: _buildGameData());
     _controller.addListener(_premoveSound);
     _sub = _bridge.events.listen(_onEvent);
@@ -2689,6 +2875,8 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   @override
   void dispose() {
+    gameBoardOverride = null;
+    gamePiecesOverride = null;
     _resultTimer?.cancel();
     _clockTimer?.cancel();
     _sub?.cancel();
@@ -2911,6 +3099,41 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
           final minutes = int.tryParse(raw.substring(6)) ?? 0;
           if (minutes > 0) {
             setState(() => _setClock(minutes * 60 * 1000));
+          }
+          return;
+        }
+        if (raw.startsWith('theme:')) {
+          final parts = raw.substring(6).split('|');
+          if (parts.length == 2) {
+            setState(() {
+              _peerBoard = parts[0];
+              _peerPieces = parts[1];
+              _showcase = true;
+            });
+            Timer(const Duration(milliseconds: 3200), () {
+              if (mounted) {
+                setState(() => _showcase = false);
+              }
+            });
+            // Host picks randomly whose theme the game uses.
+            if (widget.mySide == Side.white) {
+              final mine = math.Random().nextBool();
+              final board = mine ? boardThemeNotifier.value : parts[0];
+              final pieces = mine ? pieceSetNotifier.value : parts[1];
+              gameBoardOverride = board;
+              gamePiecesOverride = pieces;
+              _bridge.sendRaw('pick:$board|$pieces');
+            }
+          }
+          return;
+        }
+        if (raw.startsWith('pick:')) {
+          final parts = raw.substring(5).split('|');
+          if (parts.length == 2) {
+            setState(() {
+              gameBoardOverride = parts[0];
+              gamePiecesOverride = parts[1];
+            });
           }
           return;
         }
@@ -3242,6 +3465,33 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                   );
                 },
               ),
+              if (_showcase && _peerBoard != null)
+                Positioned.fill(
+                  child: ThemeShowcase(
+                    myBoard: boardThemeNotifier.value,
+                    myPieces: pieceSetNotifier.value,
+                    peerBoard: _peerBoard!,
+                    peerPieces: _peerPieces!,
+                    mySide: _mySide,
+                    mineWins:
+                        gameBoardOverride == boardThemeNotifier.value &&
+                        gamePiecesOverride == pieceSetNotifier.value,
+                  ),
+                ),
+              if (_showcase && _peerBoard != null && !_entryDone)
+                Center(
+                  child: SizedBox(
+                    width: MediaQuery.of(context).size.width,
+                    height: MediaQuery.of(context).size.width,
+                    child: PieceEntryOverlay(
+                      boardSize: MediaQuery.of(context).size.width,
+                      orientation: _mySide,
+                      fen: _game.position.fen,
+                      rotateTopPieces: false,
+                      onDone: () => setState(() => _entryDone = true),
+                    ),
+                  ),
+                ),
               if (_peerLeft && !_isOver)
                 Container(
                   color: _background.withValues(alpha: 0.86),

@@ -469,6 +469,33 @@ void main() {
     );
   });
 
+  catalogue('theme showcase', (tester) async {
+    tester.view.physicalSize = const Size(720, 1560);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+    await tester.runAsync(() async {
+      await tester.pumpWidget(
+        themed(
+          const Scaffold(
+            body: ThemeShowcase(
+              myBoard: 'green',
+              myPieces: 'cburnett',
+              peerBoard: 'mono_rose',
+              peerPieces: 'adventurer',
+              mySide: Side.white,
+            ),
+          ),
+        ),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 600));
+    });
+    await tester.pump(const Duration(milliseconds: 700));
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('screenshots/29-showcase.png'),
+    );
+  });
+
   catalogue('king result markers', (tester) async {
     tester.view.physicalSize = const Size(720, 1560);
     tester.view.devicePixelRatio = 2.0;
