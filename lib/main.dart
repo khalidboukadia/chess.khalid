@@ -573,17 +573,11 @@ class _SavedGameCard extends StatelessWidget {
 
 /// One unified header chip used by every game top bar.
 class _HeaderChip extends StatelessWidget {
-  const _HeaderChip({
-    required this.icon,
-    required this.label,
-    this.onTap,
-    this.iconColor,
-  });
+  const _HeaderChip({required this.icon, required this.label, this.onTap});
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
-  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -598,7 +592,7 @@ class _HeaderChip extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 18, color: iconColor ?? _ink),
+          Icon(icon, size: 18, color: _ink),
           const SizedBox(width: 7),
           Text(
             label,
@@ -3660,7 +3654,42 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                         ),
                       ),
                       _bar(_mySide, you: true),
-                      _historyStrip(),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                        child: Row(
+                          children: [
+                            Expanded(child: _historyStrip()),
+                            GestureDetector(
+                              onTap:
+                                  _game.movesUci.isNotEmpty &&
+                                          _game.turn == _mySide
+                                      ? _replayPeerMove
+                                      : null,
+                              child: Container(
+                                width: 44,
+                                height: 44,
+                                decoration: BoxDecoration(
+                                  color: _surface1,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: _ink.withValues(alpha: 0.07),
+                                  ),
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.replay,
+                                  color:
+                                      _game.movesUci.isNotEmpty &&
+                                              _game.turn == _mySide
+                                          ? _accent
+                                          : _ink.withValues(alpha: 0.3),
+                                  size: 24,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       const Spacer(),
                     ],
                   );
@@ -3750,7 +3779,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   Widget _header() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       child: Row(
         children: [
           _HeaderChip(
@@ -3759,15 +3788,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             onTap: _askLeave,
           ),
           const Spacer(),
-          _HeaderChip(
-            icon: Icons.replay,
-            label: tr('replayMove'),
-            onTap:
-                _game.movesUci.isNotEmpty && _game.turn == _mySide
-                    ? _replayPeerMove
-                    : null,
-          ),
-          const SizedBox(width: 8),
           _HeaderChip(
             icon: Icons.flag_outlined,
             label: tr('resign'),
