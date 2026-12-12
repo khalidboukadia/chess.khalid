@@ -1573,20 +1573,40 @@ class _ReplayPageState extends State<ReplayPage> {
 
   @override
   void dispose() {
+    _replyTimer?.cancel();
     _controller.dispose();
     super.dispose();
   }
+
+  Timer? _replyTimer;
 
   void _goTo(int index) {
     final clamped = index.clamp(0, widget.movesUci.length);
     if (clamped == _index) {
       return;
     }
+    _replyTimer?.cancel();
     setState(() {
       _index = clamped;
       _controller.updatePosition(_data());
     });
     BoardSound.play('move');
+  }
+
+  /// Right arrow: my move appears, then the opponent's reply
+  /// follows after a short delay, like watching the game again.
+  void _next() {
+    if (_index >= widget.movesUci.length) {
+      return;
+    }
+    _goTo(_index + 1);
+    if (_index < widget.movesUci.length) {
+      _replyTimer = Timer(const Duration(milliseconds: 700), () {
+        if (mounted) {
+          _goTo(_index + 1);
+        }
+      });
+    }
   }
 
   @override
@@ -1657,7 +1677,7 @@ class _ReplayPageState extends State<ReplayPage> {
                   ),
                 ),
                 IconButton(
-                  onPressed: () => _goTo(_index + 1),
+                  onPressed: _next,
                   icon: Icon(
                     langNotifier.value.isRtl
                         ? Icons.chevron_left
