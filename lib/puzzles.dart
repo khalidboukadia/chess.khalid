@@ -448,7 +448,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
                   ),
                   decoration: BoxDecoration(
                     color: _surface2,
-                    borderRadius: BorderRadius.circular(10),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
                     '${tr('puzzle')} ${puzzle.rating} · ${typeLabel(puzzle.type)} · ${levelLabel(puzzle.level)}',
@@ -486,7 +486,7 @@ class _PuzzlePageState extends State<PuzzlePage> {
             ),
             const SizedBox(height: 10),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   return BoardTouchTracker(

@@ -22,6 +22,10 @@ import 'storage.dart';
 // The Matewave palette, carried over from the previous (Kotlin) app so the
 // Flutter version keeps the same visual identity.
 const Color _background = Color(0xFF0C0F0E);
+
+// Corner-radius system, one scale for the whole app:
+// 8 small marks, 12 buttons/top-bar chips, 16 cards,
+// 24 hero/dialog surfaces, 999 pills.
 const Color _surface1 = Color(0xFF161B19);
 const Color _surface2 = Color(0xFF1F2623);
 const Color _accent = Color(0xFF35E07E);
@@ -96,7 +100,7 @@ final ThemeData matewaveTheme = ThemeData(
   filledButtonTheme: FilledButtonThemeData(
     style: FilledButton.styleFrom(
       minimumSize: const Size(0, 48),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       textStyle: const TextStyle(
         fontFamily: 'Roboto',
         fontSize: 15,
@@ -121,7 +125,7 @@ ThemeData themeForLang(AppLang lang) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size(0, 48),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         textStyle: TextStyle(
           fontFamily: family,
           fontSize: 15,
@@ -490,11 +494,11 @@ class _SavedGameCard extends StatelessWidget {
     return Material(
       color: _surface1,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: _ink.withValues(alpha: 0.07)),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         onTap: onResume,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -960,7 +964,7 @@ class _GamePageState extends State<GamePage> {
 
   Widget _header(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
           _HeaderChip(
@@ -1017,7 +1021,7 @@ class _GamePageState extends State<GamePage> {
     final sans = _game.sans;
     return Container(
       height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       alignment: AlignmentDirectional.centerStart,
       child:
           sans.isEmpty
@@ -1042,7 +1046,7 @@ class _GamePageState extends State<GamePage> {
                         ),
                         decoration: BoxDecoration(
                           color: _surface2,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           label,
@@ -1381,11 +1385,11 @@ class _ListCard extends StatelessWidget {
     return Material(
       color: _surface1,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         side: BorderSide(color: _ink.withValues(alpha: 0.07)),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
@@ -2944,7 +2948,7 @@ class _ThemeShowcaseState extends State<ThemeShowcase>
                     ),
                     decoration: BoxDecoration(
                       color: _surface2,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
                       'VS',
@@ -3719,7 +3723,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   Widget _header() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
           _HeaderChip(
@@ -3782,7 +3786,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                             (side == Side.white ? _whiteMs : _blackMs) <= 60000
                         ? const Color(0xFFB71C1C)
                         : const Color(0xFF262421),
-                borderRadius: BorderRadius.circular(4),
+                borderRadius: BorderRadius.circular(8),
               ),
               child: Transform.scale(
                 // Short heartbeat pulse in the last minute.
@@ -3821,7 +3825,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
     final sans = _game.sans;
     return Container(
       height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       alignment: AlignmentDirectional.centerStart,
       child:
           sans.isEmpty
@@ -3846,7 +3850,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                         ),
                         decoration: BoxDecoration(
                           color: _surface2,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           label,
@@ -4019,14 +4023,14 @@ class _AiSetupPageState extends State<AiSetupPage> {
       child: Material(
         color: selected ? _accent : _surface2,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           side:
               selected
                   ? BorderSide.none
                   : BorderSide(color: _ink.withValues(alpha: 0.07)),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -4566,7 +4570,7 @@ class _AiGamePageState extends State<AiGamePage> {
 
   Widget _header() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: Row(
         children: [
           _HeaderChip(
@@ -4646,7 +4650,7 @@ class _AiGamePageState extends State<AiGamePage> {
     final sans = _game.sans;
     return Container(
       height: 40,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       alignment: AlignmentDirectional.centerStart,
       child:
           sans.isEmpty
@@ -4671,7 +4675,7 @@ class _AiGamePageState extends State<AiGamePage> {
                         ),
                         decoration: BoxDecoration(
                           color: _surface2,
-                          borderRadius: BorderRadius.circular(10),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           label,

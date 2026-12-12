@@ -788,7 +788,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
     final evalWhite = _evalWhiteAt(_index);
     final whiteShare = winPercent(evalWhite) / 100.0;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final boardSize = constraints.maxWidth - 34;
@@ -800,7 +800,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
                 height: boardSize,
                 decoration: BoxDecoration(
                   color: const Color(0xFF3A3A3A),
-                  borderRadius: BorderRadius.circular(6),
+                  borderRadius: BorderRadius.circular(8),
                   border: Border.all(color: _ink.withValues(alpha: 0.15)),
                 ),
                 child: Column(
@@ -1029,7 +1029,7 @@ class _AnalysisPageState extends State<AnalysisPage> {
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
           color: selected ? _surface2 : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           border:
               selected
                   ? Border.all(color: _accent.withValues(alpha: 0.5))
