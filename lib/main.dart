@@ -16,7 +16,6 @@ import 'stockfish.dart';
 import 'analysis.dart';
 import 'appearance_data.dart';
 import 'board_effects.dart';
-import 'board_entry.dart';
 import 'l10n.dart';
 import 'storage.dart';
 
@@ -642,9 +641,23 @@ class _GamePageState extends State<GamePage> {
             ? LocalGame()
             : LocalGame.fromMoves(widget.resumeMoves!);
     _controller = ChessboardController(game: _buildGameData());
+    _startShowcase();
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
     StockfishEngine.ensureStarted();
+  }
+
+  void _startShowcase() {
+    final boards = allBoardThemes.keys.toList()..shuffle();
+    final pieces = sharechessPieceSets.keys.toList()..shuffle();
+    _otherBoard = boards.first;
+    _otherPieces = pieces.first;
+    _mineWins = DateTime.now().microsecond.isEven;
+    gameBoardOverride = _mineWins ? boardThemeNotifier.value : _otherBoard;
+    gamePiecesOverride = _mineWins ? pieceSetNotifier.value : _otherPieces;
+    Future<void>.delayed(const Duration(milliseconds: 3200), () {
+      if (mounted) setState(() => _themeShowcase = false);
+    });
   }
 
   @override
@@ -693,7 +706,10 @@ class _GamePageState extends State<GamePage> {
   bool _resultReady = false;
   bool _resultArmed = false;
   int _resultSerial = 0;
-  bool _entryDone = false;
+  bool _themeShowcase = true;
+  late final String _otherBoard;
+  late final String _otherPieces;
+  late final bool _mineWins;
   Timer? _resultTimer;
 
   void _armResultEffect() {
@@ -848,7 +864,7 @@ class _GamePageState extends State<GamePage> {
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
       pieceOrientationBehavior: PieceOrientationBehavior.opponentUpsideDown,
-      blindfoldMode: !_entryDone,
+      blindfoldMode: false,
       enablePremoves: false,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -919,16 +935,6 @@ class _GamePageState extends State<GamePage> {
                               orientation: orientation,
                               serial: _resultSerial,
                             ),
-                          if (!_entryDone)
-                            Positioned.fill(
-                              child: PieceEntryOverlay(
-                                boardSize: boardSize,
-                                orientation: orientation,
-                                fen: _game.position.fen,
-                                rotateTopPieces: true,
-                                onDone: () => setState(() => _entryDone = true),
-                              ),
-                            ),
                         ],
                       ),
                     ),
@@ -939,6 +945,17 @@ class _GamePageState extends State<GamePage> {
                 );
               },
             ),
+            if (_themeShowcase)
+              Positioned.fill(
+                child: ThemeShowcase(
+                  myBoard: boardThemeNotifier.value,
+                  myPieces: pieceSetNotifier.value,
+                  peerBoard: _otherBoard,
+                  peerPieces: _otherPieces,
+                  mySide: Side.white,
+                  mineWins: _mineWins,
+                ),
+              ),
             if (_game.isGameOver && _resultReady && !_resultDismissed)
               ResultOverlay(
                 winner: _game.winner,
@@ -3264,7 +3281,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   bool _resultReady = false;
   bool _resultArmed = false;
   int _resultSerial = 0;
-  bool _entryDone = false;
+
   Timer? _resultTimer;
 
   void _armResultEffect() {
@@ -3729,7 +3746,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
             ? (_boardHighlights().isEmpty ? null : opponentMoveColor)
             : classColor(_liveVerdict!.cls),
       ),
-      blindfoldMode: !_entryDone,
+      blindfoldMode: false,
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
       animationDuration: Duration(milliseconds: 200),
@@ -3792,17 +3809,6 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
                                 boardSize: boardSize,
                                 orientation: _mySide,
                                 serial: _resultSerial,
-                              ),
-                            if (!_entryDone)
-                              Positioned.fill(
-                                child: PieceEntryOverlay(
-                                  boardSize: boardSize,
-                                  orientation: _mySide,
-                                  fen: _game.position.fen,
-                                  rotateTopPieces: false,
-                                  onDone:
-                                      () => setState(() => _entryDone = true),
-                                ),
                               ),
                           ],
                         ),
@@ -4300,7 +4306,25 @@ class _AiGamePageState extends State<AiGamePage> {
     // Start Stockfish now so the first move's grade does not wait
     // for the engine process to spawn.
     StockfishEngine.ensureStarted();
-    // Engine first move waits for the entry animation onDone.
+    _startShowcase();
+  }
+
+  void _startShowcase() {
+    final boards = allBoardThemes.keys.toList()..shuffle();
+    final pieces = sharechessPieceSets.keys.toList()..shuffle();
+    _otherBoard = boards.first;
+    _otherPieces = pieces.first;
+    _mineWins = DateTime.now().microsecond.isEven;
+    gameBoardOverride = _mineWins ? boardThemeNotifier.value : _otherBoard;
+    gamePiecesOverride = _mineWins ? pieceSetNotifier.value : _otherPieces;
+    Future<void>.delayed(const Duration(milliseconds: 3200), () {
+      if (mounted) {
+        setState(() => _themeShowcase = false);
+        if (_game.turn == _engineSide && !_game.isGameOver) {
+          _engineTurn();
+        }
+      }
+    });
   }
 
   @override
@@ -4351,7 +4375,10 @@ class _AiGamePageState extends State<AiGamePage> {
   bool _resultReady = false;
   bool _resultArmed = false;
   int _resultSerial = 0;
-  bool _entryDone = false;
+  bool _themeShowcase = true;
+  late final String _otherBoard;
+  late final String _otherPieces;
+  late final bool _mineWins;
   Timer? _resultTimer;
 
   void _armResultEffect() {
@@ -4664,7 +4691,7 @@ class _AiGamePageState extends State<AiGamePage> {
       colorScheme: qualityTintScheme(
         _liveVerdict == null ? null : classColor(_liveVerdict!.cls),
       ),
-      blindfoldMode: !_entryDone,
+      blindfoldMode: false,
       // Premoves the chess.com way, while the engine thinks.
       enablePremoves: true,
       drawShape: DrawShapeOptions(enable: false),
@@ -4729,22 +4756,6 @@ class _AiGamePageState extends State<AiGamePage> {
                               orientation: _human,
                               serial: _resultSerial,
                             ),
-                          if (!_entryDone)
-                            Positioned.fill(
-                              child: PieceEntryOverlay(
-                                boardSize: boardSize,
-                                orientation: _human,
-                                fen: _game.position.fen,
-                                rotateTopPieces: false,
-                                onDone: () {
-                                  setState(() => _entryDone = true);
-                                  if (_game.turn == _engineSide &&
-                                      !_game.isGameOver) {
-                                    _engineTurn();
-                                  }
-                                },
-                              ),
-                            ),
                         ],
                       ),
                     ),
@@ -4755,6 +4766,17 @@ class _AiGamePageState extends State<AiGamePage> {
                 );
               },
             ),
+            if (_themeShowcase)
+              Positioned.fill(
+                child: ThemeShowcase(
+                  myBoard: boardThemeNotifier.value,
+                  myPieces: pieceSetNotifier.value,
+                  peerBoard: _otherBoard,
+                  peerPieces: _otherPieces,
+                  mySide: _human,
+                  mineWins: _mineWins,
+                ),
+              ),
             if (_isOver && _resultReady && !_resultDismissed)
               Container(
                 color: _background.withValues(alpha: 0.86),
