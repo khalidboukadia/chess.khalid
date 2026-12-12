@@ -2427,7 +2427,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
   bool _peerLeft = false;
   bool _resultDismissed = false;
 
-  Side get _mySide => widget.mySide;
+  late Side _mySide = widget.mySide;
   Side get _peerSide => _mySide.opposite;
   bool get _isOver =>
       _game.isGameOver || _resignedBy != null || _flaggedBy != null;
@@ -2766,14 +2766,7 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
               BoardSound.endSound(winner: _winner, perspective: _mySide),
             );
           case RestartMessage():
-            _clearLive();
-            _disarmResultEffect();
-            setState(() {
-              _game = LocalGame();
-              _resignedBy = null;
-              _resultDismissed = false;
-              _syncBoard();
-            });
+            _swapSidesAndRestart();
           case ByeMessage():
             setState(() => _peerLeft = true);
           case null:
@@ -2872,14 +2865,26 @@ class _OnlineGamePageState extends State<OnlineGamePage> {
 
   void _rematch() {
     _bridge.send(const RestartMessage());
+    _swapSidesAndRestart();
+  }
+
+  /// Rematch alternates White: host one game, guest the next.
+  void _swapSidesAndRestart() {
     _clearLive();
     _disarmResultEffect();
+    _clockTimer?.cancel();
     setState(() {
+      _mySide = _mySide.opposite;
       _game = LocalGame();
       _resignedBy = null;
+      _flaggedBy = null;
+      _clockMs = 0;
       _resultDismissed = false;
       _syncBoard();
     });
+    if (_mySide == Side.white) {
+      _askClock();
+    }
   }
 
   /// Back never leaves the board by accident: ask first.
